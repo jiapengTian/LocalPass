@@ -1,123 +1,42 @@
-# 私钥库 LocalPass
+## 怎么用
 
-一个**完全离线**的 iOS 隐私保险箱：账号密码 + 图片视频，加密后只存在本机，不联网、不同步、不上传。
+首次打开进入四步初始化：设置主密码（打开保险箱的唯一钥匙，忘了找不回）→ 可选绑定面容 / 指纹解锁 → 可选设置九宫格手势 → 完成并创建密码库。
 
-> 形态：原生 SwiftUI App（iOS 16+），AES-256-GCM 全库加密，双保险箱（密码库 / 图片视频库），「铸铁与黄铜保险柜」深色视觉（近黑墨绿底 + 单一黄铜强调色 + 宋体标题 + 动态表盘）。
-> 附带一个网页验证版（`web/index.html`），用来在 Windows 上快速验证交互与加密逻辑。
+日常操作：
 
----
+1. **解锁**：锁屏输入主密码，或点「使用面容 ID 解锁」/「使用手势解锁」；忘记主密码只能从加密备份重建或清空。
+2. **存一条账号**：首页点右上角「+」→ 只填名称即可，例如输入「淘宝」会自动补全网址 `https://taobao.com` 并同步识别图标（内置品牌表，本地规则不联网；手动改了网址后不再被覆盖）→ 再填账号、密码（点魔棒可一键生成 20 位随机密码）→ 选分类、标签 → 保存。所有字段加密后只写入本机。
+3. **取用账号**：列表点一条进入详情 → 点小图标按钮复制账号或复制密码（密码默认点眼睛才显示）；复制的密码默认 15–120 秒后自动清空剪贴板（可在设置调整）。列表里点记录右侧的复制按钮可直接拷密码，复制后首页表盘倒计时会重置。
+4. **放照片和视频**：首页顶部分段切到「图片视频」→ 点右上角导入或「选择照片 / 视频」→ 多选后自动压缩、加密保存；图片最长边压到 1600px，单个文件上限 300 MB。
+5. **分类和标签**：首页分类胶囊可筛选；长按分类胶囊可改名 / 换图标 / 换颜色 / 删除（删除后记录归入「其他」，记录本身不丢）。标签在编辑记录时点选或新建，全局复用。
+6. **导出加密备份**：设置 → 导出加密备份 → 输入两遍独立的备份密码 → 生成后 App 会自动回读校验（重新解密并与快照逐字节比对），出现黄铜「已校验通过」卡，随后弹窗询问「发送到微信？」——点「发送到微信」会在系统分享面板里选微信（可发给「文件传输助手」），也可点「稍后再说」之后用「分享备份文件」再发。备份包含账号记录与缩略图，不含原始照片 / 视频；备份密码与主密码互相独立，请单独记住。
+7. **恢复 / 换手机**：设置 → 从备份恢复 → 选备份文件并输入它的备份密码 → 用新主密码重建密码库（媒体只能恢复缩略图）。
+8. **改设置**：自动锁定时间、复制后清空剪贴板、联网读取网站图标、修改主密码、面容 / 手势管理、分类管理、数据自检、清空所有数据，都在首页右上角齿轮进入的「设置」里。
 
-## 1. 功能
+## 怎么安装到自己的 iPhone
 
-### 密码库
+本项目不通过 App Store 分发，用**免费 Apple ID 自签名**安装即可，Windows 电脑就能完成，不需要 Mac。
 
-| 功能 | 说明 |
-| --- | --- |
-| 加密存储 | 整库序列化后 AES-256-GCM 加密，写入沙盒 `Application Support/LocalPass/vault.vlt` |
-| 主密码解锁 | PBKDF2-HMAC-SHA256，60 万轮 + 16 字节随机盐派生 256 位密钥（旧库仍按文件头记录的轮数解锁，改主密码时自动升级） |
-| 系统验证解锁 | 库密钥另存一份到本机钥匙串，带 `userPresence` 访问控制（Face ID / Touch ID / 设备密码） |
-| 手势解锁 | 九宫格手势，独立盐值，PBKDF2 4 万轮，可与主密码互为备用 |
-| 分类 | 内置 6 类，支持自定义新增 / 改名 / 换图标 / 换色 / 删除（长按分类胶囊即可编辑） |
-| 标签 | 点选已有标签 + 输入新标签，全局复用 |
-| 图标 | 手动上传（随库加密）> 网站 favicon（按网址自动读取，可在设置里关闭联网）> 内置品牌图标兜底；新增账号时只填名称（如「淘宝」「京东」「GitHub」）会按下内置品牌表自动补全网址并识别图标（本地规则，不联网） |
-| 密码生成 | 编辑页一键生成 20 位随机密码（大小写 + 数字 + 符号，去掉易混字符 0/O/1/l/I） |
-| 搜索 | 名称、账号、网址、备注、标签 |
-| 剪贴板 | 一键复制，15–120 秒后自动清空 |
-| 忘记密码 | 加密备份重建 / 数据自检 / 清空重置（本地无找回通道） |
-| 防暴力尝试 | 5 次起进入冷却（30s / 120s / 300s），失败次数与冷却截止时间落盘，杀 App 重开不清零 |
+### 方式一：安装现成的 IPA
 
-### 图片视频库
+1. 电脑上安装 [Sideloadly](https://sideloadly.io/)（Windows 版）与 Apple 驱动（iTunes 或 Apple Devices，Sideloadly 会提示）。
+2. 数据线连接 iPhone，解锁并点「信任此电脑」。
+3. **把 IPA 文件改名为 `com.localpass.app.ipa`**（重要：Sideloadly 用文件名当 Bundle ID 基名，免费账号再追加 `.K3J7QV93PT`；只有这个基名与旧版一致，覆盖安装才能保留已有数据，改名会装成第二个空壳图标）。
+4. 打开 Sideloadly，把 IPA 拖进窗口，填自己的 Apple ID，点 Start，输入 Apple ID 密码和双重认证码，等待提示 Done。
+5. 首次打开若提示「未受信任的开发者」：设置 → 通用 → VPN 与设备管理 → 信任自己的 Apple ID。
+6. 免费签名 **7 天过期**（到期后点开闪退）：用同一个 IPA 再走一遍第 4 步覆盖安装即可，数据保留。**不要先卸载旧 App**（卸载会清空数据）。
 
-| 功能 | 说明 |
-| --- | --- |
-| 导入 | PhotosPicker 多选照片/视频，图片压缩到最长边 1600px |
-| 加密 | 原文件 + 缩略图都用同一把库密钥 AES-GCM 加密，存 `Application Support/LocalPass/Media` |
-| 浏览 | 三列网格，视频带时长角标，加载缩略图后才解密原图 |
-| 查看 | 全屏查看器，图片直接显示，视频用 AVPlayer 播放 |
-| 筛选 | 全部 / 照片 / 视频 |
-| 删除 | 同时删除记录与两个加密文件 |
+### 方式二：从源码自己构建 IPA（GitHub Actions，免费）
 
-### 通用
+1. 打开本仓库的 **Actions** → 左侧选 **Build unsigned IPA** → 右侧 **Run workflow**（Branch 选 `main`，`bundle_id` 留空）→ 点绿色 **Run workflow**。
+2. 等 5–10 分钟运行变绿勾，点进这次运行，页面底部 **Artifacts** 下载 `LocalPass-ipa.zip`，解压得到 `LocalPass.ipa`。
+3. 按「方式一」改名并安装。
 
-- 自动锁定：切后台后按 0 秒 / 30 秒 / 1 分钟 / 5 分钟锁定
-- 单个媒体文件上限 300 MB（导入前拦截并提示）
-- 防偷窥：离开前台（含控制中心、来电、App 切换器过渡）即遮罩；密码默认圆点，可点眼睛临时显示
-- 加密备份：独立备份密码导出 `.lpbk`（账号记录 + 缩略图；原视频不随备份）；只保留最近一份导出；**导出后自动回读校验**（重新读磁盘文件、用备份密码解密、与快照逐字节比对，失败则删除该文件并报错）；校验通过后自动弹窗询问「发送到微信？」，确认后调起系统分享面板，可选微信（如发给文件传输助手）或其他 App；用备份重建后只恢复缩略图，旧媒体密文会清空
-- 媒体文件不进入系统备份；播放视频的明文临时文件集中放在 `tmp/LocalPassMedia`，上锁/重启自动清理
-- 数据自检：查看库文件结构（salt 长度、密文长度、迭代次数），用于区分「密码记错」和「文件损坏」
+> 说明：workflow 使用 `runs-on: macos-15-intel`（Apple Silicon 运行器曾报「不支持配置 macos-14-arm64-us-default」）。Fork 本仓库后需在自己仓库的 Actions 页面点一次启用。
 
-## 2. 安全设计
+### 注意事项
 
-```
-主密码 ──PBKDF2(60万轮, salt)──▶ KEK ──AES-GCM──▶ 包装后的库密钥
-                                                      │
-随机 256 位库密钥 ───────────────────────────────────┘
-        │
-        ├──AES-256-GCM──▶ vault.vlt（账号、分类、标签、媒体元数据、缩略图文件名）
-        └──AES-256-GCM──▶ Media/*.bin（原图 / 视频）
-```
-
-- 文件写入 `.completeFileProtection`，原子替换 + `.bak` 备份；整个 `LocalPass` 目录设置 `isExcludedFromBackup`，不进 iCloud / 电脑系统备份
-- 钥匙串条目 `ThisDeviceOnly`，不进 iCloud 钥匙串
-- 无网络请求（favicon 是唯一可选的对外请求，设置 → 安全 →「联网读取网站图标」可关闭）
-
-**必须知道的取舍**：忘记主密码无法找回。请定期导出加密备份。
-
-## 3. 目录结构（原生）
-
-```
-LocalPass/
-├── LocalPass.xcodeproj/
-├── LocalPass/
-│   ├── App/
-│   │   ├── LocalPassApp.swift
-│   │   ├── RootView.swift            根视图 / 自动锁定 / 防偷窥
-│   │   └── VaultSession.swift        界面唯一状态入口（@MainActor）
-│   ├── Core/
-│   │   ├── VaultModels.swift         VaultItem / VaultMedia / VaultCategory / 文件头
-│   │   ├── Crypto.swift              PBKDF2、AES-GCM、编解码、密码强度
-│   │   └── Keychain.swift            钥匙串与生物识别能力检测
-│   ├── Data/
-│   │   ├── VaultStore.swift          actor：落盘、加解密、改密码、媒体文件
-│   │   ├── MediaImporter.swift       PhotosPicker → 压缩 / 视频抽帧
-│   │   ├── AppSettings.swift         偏好设置
-│   │   └── BackupService.swift       加密备份格式
-│   ├── UI/
-│   │   ├── HomeView.swift            双保险箱首页（头部主卡 / 切换器 / 两个面板 / 媒体查看器）
-│   │   ├── LockScreenView.swift      锁屏（密码 / 手势 / Face ID / 抖动 / 忘记密码入口）
-│   │   ├── ForgotPasswordView.swift  备份重建 / 自检 / 重置
-│   │   ├── SetupWizardView.swift     首次初始化四步
-│   │   ├── VaultItemDetailView.swift
-│   │   ├── ItemEditorView.swift      分类胶囊 / 标签选择 / 图标上传
-│   │   ├── CategoryEditorView.swift  分类编辑与分类总览
-│   │   ├── SettingsView.swift        设置 / 改密码 / 手势 / 自检
-│   │   ├── BackupView.swift
-│   │   └── Components/
-│   │       ├── Theme.swift           设计系统（深色玻璃）
-│   │       ├── BrandIcons.swift      品牌表 + favicon 地址
-│   │       ├── PatternLock.swift     九宫格手势
-│   │       └── LaunchIntroView.swift
-│   └── Assets.xcassets/
-├── web/index.html                    网页验证版（同一套加密逻辑）
-├── docs/SETUP-WINDOWS.md             只有 Windows 时怎么装到 iPhone
-└── tools/                            静态检查与算法验证脚本
-```
-
-## 4. 构建
-
-- 编译必须在 macOS 上（Xcode 不能跑 Windows）
-- 云端构建：`.github/workflows/build-ipa.yml`（GitHub Actions macOS）
-- 装机：`docs/SETUP-WINDOWS.md`（云端编译 + Sideloadly）
-- 部署目标 iOS 16，Swift 5，无第三方依赖
-
-## 5. 验证
-
-| 项目 | 方法 | 结果 |
-| --- | --- | --- |
-| 工程文件一致性 | `tools/check_project.py` | 通过（23 个 Swift 文件全部登记） |
-| Swift 静态一致性 | `tools/check_swift.py`（括号配平 / 类型重复 / Theme 成员 / session 成员 / UIKit 导入） | 通过 |
-| 两轮独立静态审查 | 数据层 + 界面层分别人工审查 23 个文件 | 发现并修复 4 处：`BackupService.describe`、元组 key path、同视图多 sheet、密钥清零方式 |
-| 加密算法 | `tools/crypto_roundtrip.test.js`（PBKDF2 对照 OpenSSL + RFC 7914） | 16 项通过 |
-| 网页版逻辑 | `tools/test_web.js` | 125 项通过 |
-
-> Swift 代码没有在 macOS 上编译过（本机无 Xcode），首次编译若报错，按报错行号修。
+- 安装和续期时都不需要卸载旧 App；卸载会清空数据，重要数据请定期导出加密备份。
+- 免费 Apple ID 限制：同时最多 3 个自签 App，7 天内最多 10 次签名；报上限时删掉其他自签 App 或等几天再试。
+- 电脑插上 iPhone 后出现「自动连接以太网、Wi-Fi 断掉」：是 iPhone「个人热点」被 Windows 当成 USB 网卡优先连接了。在 iPhone 设置 → 个人热点里关闭「允许其他人加入」，并在电脑 `ncpa.cpl` 中禁用 `Apple Mobile Device Ethernet` 即可（不影响 Sideloadly 安装）。
+- 更详细的 Windows 装机步骤见 `docs/SETUP-WINDOWS.md`。
