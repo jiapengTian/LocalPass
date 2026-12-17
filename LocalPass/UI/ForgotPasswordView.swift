@@ -34,19 +34,37 @@ struct ForgotPasswordView: View {
                     VStack(spacing: 14) {
                         warningCard
 
+                        Text("可以走的路")
+                            .font(.system(size: 11, weight: .semibold))
+                            .tracking(1.4)
+                            .foregroundStyle(Theme.text3)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 6)
+                            .padding(.leading, 2)
+
                         cardButton(
                             symbol: "square.and.arrow.down",
-                            title: "用加密备份重建",
-                            subtitle: "有 .lpbk 备份和它的密码，就能设新主密码",
-                            tint: Theme.mint
+                            title: "从加密备份重建",
+                            subtitle: "输入这份备份的备份密码，再设新主密码；记录与缩略图都会回来",
+                            tint: Theme.brass,
+                            highlighted: true
                         ) {
                             showImporter = true
                         }
 
                         cardButton(
+                            symbol: "stethoscope",
+                            title: "检查本机数据",
+                            subtitle: "看看是密码记错，还是文件损坏",
+                            tint: Theme.text2
+                        ) {
+                            showDiagnostics = true
+                        }
+
+                        cardButton(
                             symbol: "trash",
-                            title: "清空并重新开始",
-                            subtitle: "删除全部记录和图片视频，无法撤销",
+                            title: "清空并重建",
+                            subtitle: "删除密码库、媒体文件与全部设置，操作不可撤销",
                             tint: Theme.danger,
                             danger: true
                         ) {
@@ -54,25 +72,17 @@ struct ForgotPasswordView: View {
                             showWipeConfirm = true
                         }
 
-                        cardButton(
-                            symbol: "stethoscope",
-                            title: "检查本机数据",
-                            subtitle: "看看是密码记错，还是文件损坏",
-                            tint: Theme.violet
-                        ) {
-                            showDiagnostics = true
-                        }
-
                         Text("备份包含账号记录与缩略图；原始照片 / 视频不随备份导出。")
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.text3)
-                            .multilineTextAlignment(.center)
-                            .padding(.top, 6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 10)
+                            .padding(.horizontal, 2)
 
                         if let errorText {
                             Text(errorText)
                                 .font(.system(size: 12.5))
-                                .foregroundStyle(Color(hex: "#FF9AA5")!)
+                                .foregroundStyle(Theme.danger)
                                 .multilineTextAlignment(.center)
                         }
 
@@ -148,30 +158,31 @@ struct ForgotPasswordView: View {
     // MARK: 部件
 
     private var warningCard: some View {
-        HStack(alignment: .top, spacing: 11) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 16))
-                .foregroundStyle(Theme.amber)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("没有找回通道")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.amberText)
-                Text("主密码只在本机参与解密，服务器上没有任何数据，也没有客服能还原。下面只有这几条路。")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.violet2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("没有找回通道")
+                .font(.system(size: 14.5, weight: .semibold))
+                .foregroundStyle(Theme.danger)
+            Text("主密码只在本机参与解密，服务器上没有任何数据，也没有客服能还原。下面只有这几条路。")
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.text.opacity(0.9))
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Theme.amber.opacity(0.09))
+                .fill(Theme.danger.opacity(0.08))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Theme.amber.opacity(0.2), lineWidth: 1)
+                .strokeBorder(Theme.danger.opacity(0.32), lineWidth: 1)
         )
+        .overlay(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                .fill(Theme.danger)
+                .frame(width: 3)
+                .padding(.vertical, 4)
+        }
     }
 
     private func cardButton(
@@ -180,27 +191,29 @@ struct ForgotPasswordView: View {
         subtitle: String,
         tint: Color,
         danger: Bool = false,
+        highlighted: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
                 Image(systemName: symbol)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(tint)
                     .frame(width: 34, height: 34)
                     .background(
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .fill(tint.opacity(0.85))
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(tint.opacity(0.14))
                     )
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(danger ? Color(hex: "#FF9AA5")! : Theme.text)
+                        .foregroundStyle(highlighted ? Theme.brass : Theme.text)
                     Text(subtitle)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Theme.text3)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.text2)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer(minLength: 0)
@@ -208,15 +221,16 @@ struct ForgotPasswordView: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.text3)
+                    .padding(.top, 8)
             }
             .padding(14)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Theme.cardGradient)
+                    .fill(highlighted ? AnyShapeStyle(LinearGradient(colors: [Theme.brass.opacity(0.13), Theme.brass.opacity(0.03)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Theme.cardGradient))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Theme.stroke, lineWidth: 1)
+                    .strokeBorder(highlighted ? Theme.brass.opacity(0.45) : Theme.stroke, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -247,7 +261,7 @@ struct ForgotPasswordView: View {
                         if let errorText {
                             Text(errorText)
                                 .font(.system(size: 12.5))
-                                .foregroundStyle(Color(hex: "#FF9AA5")!)
+                                .foregroundStyle(Theme.danger)
                         }
 
                         Button {
@@ -365,14 +379,14 @@ struct DarkFieldStyle: ViewModifier {
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .padding(.horizontal, 14)
-            .frame(height: 50)
+            .frame(height: 44)
             .background(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(Theme.surface)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Theme.fieldBackground)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(Theme.stroke, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Theme.strokeStrong, lineWidth: 1)
             )
     }
 }

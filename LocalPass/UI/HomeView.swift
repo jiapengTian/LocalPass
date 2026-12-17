@@ -17,6 +17,8 @@ struct HomeView: View {
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var showPicker = false
     @State private var importing = false
+    @State private var dialRemaining = 60
+    private let lockTimer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     enum Route: Identifiable {
         case create
@@ -48,8 +50,6 @@ struct HomeView: View {
                     .padding(.top, 8)
 
                 vaultTabs
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
 
                 if session.tab == .passwords {
                     passwordPane
@@ -106,81 +106,86 @@ struct HomeView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: VaultNotifications.didLock)) { _ in
             route = nil
-                    }
+        }
+        .onReceive(lockTimer) { _ in
+            dialRemaining = dialRemaining <= 0 ? 60 : dialRemaining - 1
+        }
     }
 
     // MARK: 头部
 
     private var heroHeader: some View {
-        GlassCard(cornerRadius: 24, padding: 16) {
-            VStack(spacing: 14) {
-                HStack(alignment: .top, spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 17, style: .continuous)
-                            .fill(Theme.brandGradient)
-                        Image(systemName: session.tab == .passwords ? "shield.lefthalf.filled" : "photo.on.rectangle.angled")
-                            .font(.system(size: 24, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    .frame(width: 52, height: 52)
-                    .shadow(color: Theme.violet.opacity(0.6), radius: 16, x: 0, y: 8)
+        HStack(alignment: .center, spacing: 14) {
+            VaultDial(remaining: $dialRemaining, size: 78) {
+                session.showToast("表盘转动 · 自动锁定倒计时进行中", symbol: "clock")
+            }
 
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("本地保险箱")
-                            .font(.system(size: 10.5, weight: .bold))
-                            .tracking(1.4)
-                            .foregroundStyle(Theme.text3)
-                        Text(session.tab.title)
-                            .font(.system(size: 26, weight: .bold))
-                            .foregroundStyle(Theme.titleGradient)
-                        Text(subtitle)
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.text2)
-                            .lineLimit(1)
-                    }
+            VStack(alignment: .leading, spacing: 5) {
+                Text("私钥库")
+                    .font(Theme.display(27))
+                    .foregroundStyle(Theme.titleGradient)
+                    .accessibilityAddTraits(.isHeader)
+                statLine
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
 
-                    Spacer(minLength: 0)
+            Spacer(minLength: 4)
 
-                    VStack(spacing: 8) {
-                        Button {
-                            route = .settings
-                        } label: {
-                            Image(systemName: "gearshape")
-                        }
-                        .buttonStyle(IconButtonStyle(size: 38))
-
-                        if session.tab == .passwords {
-                            Button {
-                                route = .create
-                            } label: {
-                                Image(systemName: "plus")
-                            }
-                            .buttonStyle(IconButtonStyle(accent: true, size: 38))
-                        } else {
-                            Button {
-                                showPicker = true
-                            } label: {
-                                Image(systemName: "square.and.arrow.down")
-                            }
-                            .buttonStyle(IconButtonStyle(accent: true, size: 38))
-                        }
-                    }
+            HStack(spacing: 8) {
+                Button {
+                    route = .settings
+                } label: {
+                    Image(systemName: "gearshape")
                 }
+                .buttonStyle(IconButtonStyle(size: 38))
+                .accessibilityLabel("设置")
 
-                HStack(spacing: 8) {
-                    StatPill(symbol: "key.fill", value: "\(session.itemCount)", label: "条账号记录")
-                    StatPill(symbol: "photo.fill", value: "\(session.mediaCount)", label: "个媒体文件")
+                if session.tab == .passwords {
+                    Button {
+                        route = .create
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .buttonStyle(IconButtonStyle(accent: true, size: 38))
+                    .accessibilityLabel("新增记录")
+                } else {
+                    Button {
+                        showPicker = true
+                    } label: {
+                        Image(systemName: "square.and.arrow.down")
+                    }
+                    .buttonStyle(IconButtonStyle(accent: true, size: 38))
+                    .accessibilityLabel("导入照片或视频")
                 }
             }
         }
+        .padding(.top, 6)
     }
 
-    private var subtitle: String {
-        if session.tab == .passwords {
-            return session.itemCount == 0 ? "还没有记录 · 只存本机" : "共 \(session.itemCount) 条记录 · 只存本机"
+    private var countdownLabel: String {
+        if dialRemaining <= 0 { return "已上锁" }
+        return String(format: "%d:%02d", dialRemaining / 60, dialRemaining % 60)
+    }
+
+    private var statLine: Text {
+        let number = Theme.mono(12, weight: .semibold)
+        let label = Font.system(size: 12)
+        switch session.tab {
+        case .passwords:
+            return Text("\(session.itemCount)").font(number).foregroundColor(Theme.brass)
+                + Text(" 条记录 · ").font(label).foregroundColor(Theme.text2)
+                + Text("\(session.mediaCount)").font(number).foregroundColor(Theme.brass)
+                + Text(" 个媒体 · 自动锁定 ").font(label).foregroundColor(Theme.text2)
+                + Text(countdownLabel).font(number).foregroundColor(Theme.brass)
+        case .media:
+            return Text("\(session.mediaCount)").font(number).foregroundColor(Theme.brass)
+                + Text(" 个文件 · ").font(label).foregroundColor(Theme.text2)
+                + Text("\(session.photoCount)").font(number).foregroundColor(Theme.brass)
+                + Text(" 张照片 · ").font(label).foregroundColor(Theme.text2)
+                + Text("\(session.videoCount)").font(number).foregroundColor(Theme.brass)
+                + Text(" 个视频").font(label).foregroundColor(Theme.text2)
         }
-        if session.mediaCount == 0 { return "照片和视频会被加密保存在本机" }
-        return "共 \(session.mediaCount) 个文件 · \(session.photoCount) 张照片 · \(session.videoCount) 个视频"
     }
 
     // MARK: 分区切换
@@ -195,30 +200,32 @@ struct HomeView: View {
                 } label: {
                     HStack(spacing: 7) {
                         Image(systemName: tab.symbol)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 12.5, weight: .semibold))
                         Text(tab.title)
                             .font(.system(size: 13.5, weight: .semibold))
                     }
-                    .foregroundStyle(session.tab == tab ? Color.white : Theme.text2)
+                    .foregroundStyle(session.tab == tab ? Theme.inkOnBrass : Theme.text2)
                     .frame(maxWidth: .infinity)
                     .frame(height: 38)
                     .background(
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .fill(session.tab == tab ? AnyShapeStyle(Theme.brandGradient) : AnyShapeStyle(Color.clear))
+                        Capsule(style: .continuous)
+                            .fill(session.tab == tab ? AnyShapeStyle(Theme.brass) : AnyShapeStyle(Color.clear))
                     )
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(4)
+        .padding(3)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            Capsule(style: .continuous)
                 .fill(Theme.surface)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            Capsule(style: .continuous)
                 .strokeBorder(Theme.stroke, lineWidth: 1)
         )
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
     }
 
     // MARK: 密码面板
@@ -362,18 +369,26 @@ struct HomeView: View {
         let category = session.category(item.categoryID)
         let brand = BrandLibrary.info(for: item, category: category)
 
-        return HStack(spacing: 13) {
+        return HStack(spacing: 12) {
             BrandAvatarView(item: item, size: 42, brand: brand, allowRemoteIcon: settings.loadFavicons)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    if item.isPinned {
-                        Circle().fill(Theme.amber).frame(width: 6, height: 6)
-                    }
                     Text(item.title)
-                        .font(.system(size: 15.5, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
+                    if item.isPinned {
+                        Text("置顶")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Theme.brass)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .strokeBorder(Theme.brass.opacity(0.45), lineWidth: 1)
+                            )
+                    }
                 }
                 Text(item.username.isEmpty ? "未填写账号" : item.username)
                     .font(.system(size: 12.5))
@@ -385,23 +400,34 @@ struct HomeView: View {
 
             Button {
                 session.copyPassword(of: item)
+                dialRemaining = 60
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
             } label: {
                 Image(systemName: "doc.on.doc")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 14.5, weight: .medium))
             }
-            .buttonStyle(IconButtonStyle(size: 38))
+            .buttonStyle(IconButtonStyle(size: 36))
+            .accessibilityLabel("复制「\(item.title)」的密码")
         }
-        .padding(13)
+        .padding(.vertical, 13)
+        .padding(.horizontal, 14)
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Theme.cardGradient)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(Theme.stroke, lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.3), radius: 14, x: 0, y: 8)
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(alignment: .leading) {
+            if item.isPinned {
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                    .fill(Theme.brass)
+                    .frame(width: 2.5)
+                    .padding(.vertical, 12)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onTapGesture {
             route = .detail(item.id)
         }
@@ -704,6 +730,7 @@ struct MediaViewerView: View {
                         Image(systemName: "xmark")
                     }
                     .buttonStyle(IconButtonStyle(size: 38))
+                    .accessibilityLabel("关闭")
 
                     Spacer()
 
@@ -720,6 +747,7 @@ struct MediaViewerView: View {
                         Image(systemName: "trash")
                     }
                     .buttonStyle(IconButtonStyle(size: 38))
+                    .accessibilityLabel("删除这个文件")
                 }
                 .padding(.horizontal, 14)
                 .padding(.top, 10)
@@ -742,8 +770,26 @@ struct MediaViewerView: View {
                     } else {
                         Text("无法读取原文件（可能仅从备份恢复了缩略图）")
                             .font(.system(size: 13))
-                            .foregroundStyle(Theme.text2)
-                            .multilineTextAlignment(.center)
+                            .foregroundStyle(Theme.text)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(Theme.brassSoft)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(Theme.brass.opacity(0.35), lineWidth: 1)
+                            )
+                            .overlay(alignment: .leading) {
+                                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                    .fill(Theme.brass)
+                                    .frame(width: 3)
+                                    .padding(.vertical, 3)
+                            }
+                            .padding(.horizontal, 12)
                     }
                 }
                 .padding(.horizontal, 10)

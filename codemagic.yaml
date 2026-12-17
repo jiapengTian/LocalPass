@@ -33,7 +33,7 @@ workflows:
           set -e
           APP="$CM_BUILD_DIR/LocalPass.xcarchive/Products/Applications/LocalPass.app"
           if [ ! -d "$APP" ]; then
-            echo "找不到 .app"
+            echo "找不到 .app，列出归档内容："
             find "$CM_BUILD_DIR/LocalPass.xcarchive" -maxdepth 4
             exit 1
           fi

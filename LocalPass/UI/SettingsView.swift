@@ -107,7 +107,7 @@ struct SettingsView: View {
                                     Spacer(minLength: 0)
                                     Toggle("", isOn: $settings.clearClipboardEnabled)
                                         .labelsHidden()
-                                        .tint(Theme.mint)
+                                        .tint(Theme.brass)
                                 }
                                 .padding(14)
 
@@ -128,7 +128,7 @@ struct SettingsView: View {
                                     Spacer(minLength: 0)
                                     Toggle("", isOn: $settings.loadFavicons)
                                         .labelsHidden()
-                                        .tint(Theme.mint)
+                                        .tint(Theme.brass)
                                 }
                                 .padding(14)
 
@@ -198,7 +198,7 @@ struct SettingsView: View {
                                     iconTile("trash", tint: Theme.danger)
                                     Text("清空所有数据并重置")
                                         .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(Color(hex: "#FF9AA5")!)
+                                        .foregroundStyle(Theme.danger)
                                     Spacer(minLength: 0)
                                 }
                                 .padding(14)
@@ -279,11 +279,11 @@ struct SettingsView: View {
     private func iconTile(_ symbol: String, tint: Color) -> some View {
         Image(systemName: symbol)
             .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(tint)
             .frame(width: 34, height: 34)
             .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(tint.opacity(0.85))
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(tint.opacity(0.14))
             )
     }
 
@@ -391,7 +391,7 @@ struct ChangePasswordView: View {
                         if let errorText {
                             Text(errorText)
                                 .font(.system(size: 12.5))
-                                .foregroundStyle(Color(hex: "#FF9AA5")!)
+                                .foregroundStyle(Theme.danger)
                         }
 
                         Button {
@@ -493,7 +493,7 @@ struct GestureSetupView: View {
                             Text("关闭手势解锁")
                         }
                         .buttonStyle(GlassButtonStyle())
-                        .foregroundStyle(Color(hex: "#FF9AA5")!)
+                        .foregroundStyle(Theme.danger)
                     }
 
                     Button("取消") { dismiss() }

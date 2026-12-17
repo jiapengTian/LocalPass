@@ -57,7 +57,7 @@ struct SetupWizardView: View {
         VStack(spacing: 14) {
             heroIcon("key.fill")
             Text("设置主密码")
-                .font(.system(size: 22, weight: .bold))
+                .font(Theme.display(26))
                 .foregroundStyle(Theme.titleGradient)
             Text("这是打开私钥库的唯一钥匙。它只用于在本机加密数据，不会上传到任何服务器。")
                 .font(.system(size: 12.5))
@@ -117,29 +117,36 @@ struct SetupWizardView: View {
 
     private var warning: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 15))
-                .foregroundStyle(Theme.amber)
+            Image(systemName: "shield.lefthalf.filled")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.brass)
+                .padding(.top, 1)
             VStack(alignment: .leading, spacing: 3) {
                 Text("请务必记住这个密码")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(Theme.amberText)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.brass)
                 Text("数据只在这台设备上，没有找回服务。忘记主密码就只能清空，或用加密备份重建。")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.text2)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.text.opacity(0.92))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
         .padding(13)
         .background(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .fill(Theme.amber.opacity(0.09))
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Theme.brassSoft)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .strokeBorder(Theme.amber.opacity(0.2), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.brass.opacity(0.38), lineWidth: 1)
         )
+        .overlay(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                .fill(Theme.brass)
+                .frame(width: 3)
+                .padding(.vertical, 3)
+        }
     }
 
     // MARK: 第 2 步
@@ -148,7 +155,7 @@ struct SetupWizardView: View {
         VStack(spacing: 14) {
             heroIcon("faceid")
             Text("系统验证解锁")
-                .font(.system(size: 22, weight: .bold))
+                .font(Theme.display(26))
                 .foregroundStyle(Theme.titleGradient)
             Text(session.biometricStatus.canUse
                  ? "可以用 \(session.biometricStatus.kind) 或设备密码快速解锁。"
@@ -162,11 +169,11 @@ struct SetupWizardView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "faceid")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.teal)
                         .frame(width: 34, height: 34)
                         .background(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .fill(Theme.cyan.opacity(0.85))
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Theme.teal.opacity(0.16))
                         )
                     VStack(alignment: .leading, spacing: 2) {
                         Text(session.biometricStatus.canUse ? "用 \(session.biometricStatus.kind) 解锁" : "系统验证不可用")
@@ -179,7 +186,7 @@ struct SetupWizardView: View {
                     Spacer(minLength: 0)
                     Toggle("", isOn: $model.useBiometrics)
                         .labelsHidden()
-                        .tint(Theme.mint)
+                        .tint(Theme.brass)
                         .disabled(!session.biometricStatus.canUse)
                 }
                 .padding(14)
@@ -204,7 +211,7 @@ struct SetupWizardView: View {
         VStack(spacing: 12) {
             heroIcon("hand.draw.fill")
             Text("设置手势解锁")
-                .font(.system(size: 22, weight: .bold))
+                .font(Theme.display(26))
                 .foregroundStyle(Theme.titleGradient)
             Text(model.gestureStage == .first ? "连接至少 4 个点，画出你的手势" : "再画一次，确认手势")
                 .font(.system(size: 12.5))
@@ -243,7 +250,7 @@ struct SetupWizardView: View {
         VStack(spacing: 14) {
             heroIcon("checkmark.shield.fill")
             Text("一切就绪")
-                .font(.system(size: 22, weight: .bold))
+                .font(Theme.display(26))
                 .foregroundStyle(Theme.titleGradient)
             Text("确认一下解锁方式，然后创建密码库。")
                 .font(.system(size: 12.5))

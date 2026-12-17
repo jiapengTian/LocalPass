@@ -9,7 +9,7 @@ struct CategoryEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var symbol = "tray.full"
-    @State private var colorHex = "#7C6CFF"
+    @State private var colorHex = "#D8A657"
     @State private var showDeleteConfirm = false
     @State private var saving = false
 
@@ -23,8 +23,8 @@ struct CategoryEditorView: View {
     ]
 
     private static let colors: [String] = [
-        "#3378F5", "#7059EB", "#219E9E", "#299957", "#D98021",
-        "#D64B7B", "#6B7A2F", "#B05A1E", "#5A6B8C", "#8E5AC8"
+        "#D8A657", "#E7C27F", "#58A8A0", "#6FCF97", "#7FA7C9",
+        "#E0705F", "#B58BD6", "#C98A5A", "#8E9B95", "#D4C05A"
     ]
 
     var body: some View {
@@ -55,7 +55,7 @@ struct CategoryEditorView: View {
                                     } label: {
                                         Image(systemName: item)
                                             .font(.system(size: 17, weight: .medium))
-                                            .foregroundStyle(symbol == item ? Color.white : Theme.text2)
+                                            .foregroundStyle(symbol == item ? Theme.inkOnBrass : Theme.text2)
                                             .frame(width: 42, height: 42)
                                             .background(
                                                 RoundedRectangle(cornerRadius: 13, style: .continuous)
@@ -96,7 +96,7 @@ struct CategoryEditorView: View {
                                 Label("删除这个分类", systemImage: "trash")
                             }
                             .buttonStyle(GlassButtonStyle())
-                            .foregroundStyle(Color(hex: "#FF9AA5")!)
+                            .foregroundStyle(Theme.danger)
                             .padding(.top, 22)
                             .disabled(builtin)
                             .opacity(builtin ? 0.4 : 1)

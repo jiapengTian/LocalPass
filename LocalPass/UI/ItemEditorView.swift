@@ -39,6 +39,9 @@ struct ItemEditorView: View {
     @State private var iconItem: PhotosPickerItem?
     @State private var saving = false
     @State private var showCategoryEditor = false
+    @State private var showDiscardConfirm = false
+    /// 打开编辑页时的初始快照，用来判断有没有未保存的修改
+    @State private var baseline: String?
 
     init(session: VaultSession, mode: Mode) {
         self.session = session
@@ -50,6 +53,20 @@ struct ItemEditorView: View {
     }
 
     private var canSave: Bool { !trimmedTitle.isEmpty && !saving }
+
+    private var isDirty: Bool {
+        guard let baseline else { return false }
+        return baseline != makeSnapshot()
+    }
+
+    private func makeSnapshot() -> String {
+        [
+            title, username, password, url, notes, categoryID,
+            selectedTags.sorted().joined(separator: ","),
+            isPinned ? "1" : "0",
+            String(customIcon?.count ?? 0)
+        ].joined(separator: "\u{1F}")
+    }
 
     private var allTags: [String] {
         Array(Set(session.allTags + Array(selectedTags))).sorted()
@@ -66,85 +83,105 @@ struct ItemEditorView: View {
 
                         sectionTitle("基本信息")
                         GlassCard(cornerRadius: 16, padding: 14) {
-                            HStack(spacing: 12) {
-                                VStack(spacing: 6) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                HStack(spacing: 12) {
                                     BrandAvatarView(
                                         item: previewItem,
-                                        size: 54,
+                                        size: 46,
                                         brand: BrandLibrary.info(
                                             for: previewItem,
                                             category: session.category(categoryID)
                                         ),
                                         allowRemoteIcon: settings.loadFavicons
                                     )
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(customIcon != nil ? "自定义图标" : "图标")
+                                            .font(.system(size: 14, weight: .semibold))
+                                            .foregroundStyle(Theme.text)
+                                        Text(iconHint)
+                                            .font(.system(size: 11.5))
+                                            .foregroundStyle(Theme.text2)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                    Spacer(minLength: 0)
                                     PhotosPicker(selection: $iconItem, matching: .images) {
-                                        Text("上传图标")
-                                            .font(.system(size: 11.5, weight: .semibold))
-                                            .foregroundStyle(Theme.violet2)
-                                            .padding(.horizontal, 10)
-                                            .padding(.vertical, 4)
-                                            .background(Capsule().fill(Theme.violet.opacity(0.24)))
+                                        Text("选图标")
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .foregroundStyle(Theme.brass)
+                                            .lineLimit(1)
+                                            .fixedSize()
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 6)
+                                            .background(Capsule().fill(Theme.brassSoft))
+                                            .overlay(Capsule().strokeBorder(Theme.brass.opacity(0.45), lineWidth: 1))
                                     }
                                     if customIcon != nil {
                                         Button("清除") { customIcon = nil }
-                                            .font(.system(size: 10.5))
+                                            .font(.system(size: 11.5))
                                             .foregroundStyle(Theme.text3)
                                     }
                                 }
 
                                 VStack(alignment: .leading, spacing: 6) {
-                                    TextField("", text: $title, prompt: Text("名称，例如：淘宝").foregroundColor(Theme.placeholder))
-                                        .font(.system(size: 15))
-                                        .foregroundStyle(Theme.text)
+                                    FieldLabel("名称", hint: "必填")
+                                    TextField("", text: $title, prompt: Text("例如：淘宝").foregroundColor(Theme.placeholder))
+                                        .modifier(EditorFieldStyle())
                                         .autocorrectionDisabled()
-                                    Text(iconHint)
-                                        .font(.system(size: 10.5))
-                                        .foregroundStyle(Theme.text3)
                                 }
-                                Spacer(minLength: 0)
                             }
                         }
 
                         sectionTitle("账号与密码")
                         GlassCard(cornerRadius: 16, padding: 14) {
-                            VStack(spacing: 10) {
-                                TextField("", text: $username, prompt: Text("账号 / 用户名 / 邮箱").foregroundColor(Theme.placeholder))
-                                    .modifier(EditorFieldStyle())
-                                    .textContentType(.username)
+                            VStack(alignment: .leading, spacing: 12) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    FieldLabel("账号 / 用户名 / 邮箱")
+                                    TextField("", text: $username, prompt: Text("name@example.com").foregroundColor(Theme.placeholder))
+                                        .modifier(EditorFieldStyle())
+                                        .textContentType(.username)
+                                }
 
-                                HStack(spacing: 8) {
-                                    Group {
-                                        if showPassword {
-                                            TextField("", text: $password, prompt: Text("密码").foregroundColor(Theme.placeholder))
-                                        } else {
-                                            SecureField("", text: $password, prompt: Text("密码").foregroundColor(Theme.placeholder))
+                                VStack(alignment: .leading, spacing: 6) {
+                                    FieldLabel("密码", hint: "本机加密保存")
+                                    HStack(spacing: 8) {
+                                        Group {
+                                            if showPassword {
+                                                TextField("", text: $password, prompt: Text("密码").foregroundColor(Theme.placeholder))
+                                            } else {
+                                                SecureField("", text: $password, prompt: Text("密码").foregroundColor(Theme.placeholder))
+                                            }
                                         }
-                                    }
-                                    .modifier(EditorFieldStyle())
+                                        .modifier(EditorFieldStyle())
 
-                                    Button {
-                                        generatePassword()
-                                    } label: {
-                                        Image(systemName: "wand.and.stars")
-                                    }
-                                    .buttonStyle(IconButtonStyle(size: 44))
-                                    .accessibilityLabel("生成随机密码")
+                                        Button {
+                                            generatePassword()
+                                        } label: {
+                                            Image(systemName: "wand.and.stars")
+                                        }
+                                        .buttonStyle(IconButtonStyle(size: 44))
+                                        .accessibilityLabel("生成随机密码")
 
-                                    Button {
-                                        showPassword.toggle()
-                                    } label: {
-                                        Image(systemName: showPassword ? "eye.slash" : "eye")
+                                        Button {
+                                            showPassword.toggle()
+                                        } label: {
+                                            Image(systemName: showPassword ? "eye.slash" : "eye")
+                                        }
+                                        .buttonStyle(IconButtonStyle(size: 44))
+                                        .accessibilityLabel(showPassword ? "隐藏密码" : "显示密码")
                                     }
-                                    .buttonStyle(IconButtonStyle(size: 44))
+
+                                    if !password.isEmpty {
+                                        StrengthBar(password: password)
+                                            .padding(.top, 2)
+                                    }
                                 }
 
-                                if !password.isEmpty {
-                                    StrengthBar(password: password)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    FieldLabel("网址", hint: "用于识别图标")
+                                    TextField("", text: $url, prompt: Text("https://example.com").foregroundColor(Theme.placeholder))
+                                        .modifier(EditorFieldStyle())
+                                        .keyboardType(.URL)
                                 }
-
-                                TextField("", text: $url, prompt: Text("网址（可选，用来自动识别图标）").foregroundColor(Theme.placeholder))
-                                    .modifier(EditorFieldStyle())
-                                    .keyboardType(.URL)
                             }
                         }
 
@@ -214,21 +251,47 @@ struct ItemEditorView: View {
                         }
 
                         sectionTitle("备注")
-                        GlassCard(cornerRadius: 16, padding: 14) {
+                        GlassCard(cornerRadius: 16, padding: 10) {
                             TextEditor(text: $notes)
                                 .font(.system(size: 14))
                                 .foregroundStyle(Theme.text)
                                 .scrollContentBackground(.hidden)
-                                .frame(minHeight: 90)
+                                .frame(minHeight: 92)
+                                .padding(.horizontal, 3)
+                                .overlay(
+                                    Group {
+                                        if notes.isEmpty {
+                                            Text("例如：备用邮箱、二次验证方式…")
+                                                .font(.system(size: 14))
+                                                .foregroundStyle(Theme.placeholder)
+                                                .padding(.leading, 8)
+                                                .padding(.top, 8)
+                                        }
+                                    },
+                                    alignment: .topLeading
+                                )
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(Theme.fieldBackground)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(Theme.strokeStrong, lineWidth: 1)
+                                )
                         }
 
                         GlassCard(cornerRadius: 16, padding: 14) {
                             Toggle(isOn: $isPinned) {
-                                Text("置顶显示")
-                                    .font(.system(size: 14))
-                                    .foregroundStyle(Theme.text)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("置顶显示")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundStyle(Theme.text)
+                                    Text("固定在列表最上方")
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(Theme.text2)
+                                }
                             }
-                            .tint(Theme.mint)
+                            .tint(Theme.brass)
                         }
                         .padding(.top, 14)
 
@@ -243,14 +306,17 @@ struct ItemEditorView: View {
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
             .navigationTitle(mode.isCreate ? "新增账号" : "编辑账号")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Theme.violet2)
+                    Button("取消") {
+                        if isDirty { showDiscardConfirm = true } else { dismiss() }
+                    }
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Theme.violet2)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving {
@@ -266,8 +332,13 @@ struct ItemEditorView: View {
             .sheet(isPresented: $showCategoryEditor) {
                 CategoryEditorView(session: session, category: nil)
             }
+            .confirmationDialog("放弃未保存的修改？", isPresented: $showDiscardConfirm, titleVisibility: .visible) {
+                Button("放弃", role: .destructive) { dismiss() }
+                Button("继续编辑", role: .cancel) {}
+            }
             .task {
                 loadInitialValues()
+                baseline = makeSnapshot()
             }
             .onChange(of: iconItem) { item in
                 guard let item else { return }
@@ -303,6 +374,7 @@ struct ItemEditorView: View {
         let generated = PasswordGenerator.generate(length: 20)
         password = generated
         showPassword = true
+        UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
         session.showToast("已生成 20 位随机密码", symbol: "wand.and.stars")
     }
 
@@ -391,15 +463,15 @@ struct EditorFieldStyle: ViewModifier {
             .foregroundStyle(Theme.text)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
-            .padding(.horizontal, 13)
-            .frame(height: 46)
+            .padding(.horizontal, 12)
+            .frame(height: 44)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Theme.surface)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Theme.fieldBackground)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Theme.stroke, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Theme.strokeStrong, lineWidth: 1)
             )
     }
 }
@@ -413,9 +485,9 @@ struct StrengthBar: View {
 
     private var color: Color {
         switch strength {
-        case .weak: return Color(hex: "#D63A3A")!
+        case .weak: return Theme.danger
         case .fair: return Theme.amber
-        case .good: return Color(hex: "#C9A227")!
+        case .good: return Theme.brassBright
         case .strong: return Theme.mint
         }
     }

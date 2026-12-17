@@ -69,6 +69,8 @@ final class VaultSession: ObservableObject {
     @Published private(set) var busy = false
     @Published private(set) var setupToken = UUID()
     @Published var toast: ToastMessage?
+    /// 最近一次导出备份的回读校验结果（界面在「分享备份」下方展示）
+    @Published private(set) var lastBackupCheck: String?
     @Published var tab: VaultTab = .passwords
     @Published var mediaFilter: MediaFilter = .all
     @Published var biometricStatus = Biometrics.Status(
@@ -474,6 +476,7 @@ final class VaultSession: ObservableObject {
     func copy(_ value: String, label: String) {
         guard !value.isEmpty else { return }
         UIPasteboard.general.string = value
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         showToast("\(label)已复制", symbol: "doc.on.doc")
 
         clipboardTask?.cancel()
@@ -508,9 +511,27 @@ final class VaultSession: ObservableObject {
             }
             let url = exportsURL.appendingPathComponent(BackupService.suggestedFileName())
             try data.write(to: url, options: [.atomic, .completeFileProtection])
-            showToast("加密备份已生成", symbol: "square.and.arrow.up")
+
+            // 导出后校验：从磁盘读回刚写的文件，用备份密码解密并与快照比对
+            do {
+                let saved = try Data(contentsOf: url)
+                let check = try BackupService.verify(fileData: saved, password: password, matching: snapshot)
+                let kb = Double(check.fileBytes) / 1024.0
+                lastBackupCheck = String(
+                    format: "已校验通过：%d 条记录、%d 个媒体缩略图、%d 个分类，共 %.1f KB，解密回读一致",
+                    check.itemCount, check.mediaCount, check.categoryCount, kb
+                )
+            } catch {
+                lastBackupCheck = nil
+                try? FileManager.default.removeItem(at: url)
+                showToast(BackupError.describe(error), symbol: "exclamationmark.triangle")
+                return nil
+            }
+
+            showToast("加密备份已生成并校验通过", symbol: "checkmark.shield")
             return url
         } catch {
+            lastBackupCheck = nil
             showToast(VaultStoreError.describe(error), symbol: "exclamationmark.triangle")
             return nil
         }
@@ -566,6 +587,7 @@ final class VaultSession: ObservableObject {
 
     func eraseEverything() async {
         await store.deleteEverything()
+        lastBackupCheck = nil
         AppSettings.resetAll()
         settings.biometricEnabled = false
         content = VaultContent()

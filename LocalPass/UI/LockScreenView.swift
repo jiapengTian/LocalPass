@@ -190,6 +190,7 @@ struct LockScreenView: View {
     @StateObject private var model: LockScreenModel
     @State private var showIntro = true
     @State private var showForgot = false
+    @State private var dialRemaining = 60
 
     init(session: VaultSession) {
         self.session = session
@@ -203,17 +204,18 @@ struct LockScreenView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     logo
-                        .padding(.top, 46)
+                        .padding(.top, 58)
 
                     Text("私钥库")
-                        .font(.system(size: 30, weight: .bold))
+                        .font(Theme.display(31, weight: .bold))
                         .foregroundStyle(Theme.titleGradient)
-                        .padding(.top, 24)
+                        .tracking(2)
+                        .padding(.top, 18)
 
                     Text(model.mode == .gesture ? "绘制手势解锁" : "输入主密码解锁")
-                        .font(.system(size: 14))
+                        .font(.system(size: 12.5))
                         .foregroundStyle(Theme.text2)
-                        .padding(.top, 6)
+                        .padding(.top, 8)
 
                     if model.mode == .gesture {
                         gestureBox
@@ -222,9 +224,9 @@ struct LockScreenView: View {
                     }
 
                     footer
-                        .padding(.top, 30)
+                        .padding(.top, 26)
                 }
-                .padding(.horizontal, 26)
+                .padding(.horizontal, 24)
                 .frame(maxWidth: 480)
                 .frame(maxWidth: .infinity)
             }
@@ -253,43 +255,42 @@ struct LockScreenView: View {
     // MARK: 部件
 
     private var logo: some View {
-        ZStack {
-            Circle()
-                .fill(Theme.violet.opacity(0.45))
-                .frame(width: 150, height: 150)
-                .blur(radius: 40)
-
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(Theme.brandGradient)
-                .frame(width: 108, height: 108)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
-                )
-                .shadow(color: Theme.violet.opacity(0.7), radius: 30, x: 0, y: 16)
-
-            Image(systemName: "lock.shield.fill")
-                .font(.system(size: 44, weight: .semibold))
-                .foregroundStyle(.white)
-        }
+        VaultDial(remaining: $dialRemaining, size: 96)
+            .accessibilityHidden(true)
     }
 
     private var passwordBox: some View {
         VStack(spacing: 12) {
+            if !model.hint.isEmpty {
+                Text("密码提示：\(model.hint)")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.text2)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Theme.surface)
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(Theme.stroke, lineWidth: 1)
+                    )
+            }
+
             HStack(spacing: 10) {
                 Image(systemName: "key.fill")
                     .font(.system(size: 14))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(Theme.brass)
 
                 Group {
                     if model.showPassword {
-                        TextField("主密码", text: $model.password)
+                        TextField("", text: $model.password, prompt: Text("主密码").foregroundColor(Theme.placeholder))
                     } else {
-                        SecureField("主密码", text: $model.password)
+                        SecureField("", text: $model.password, prompt: Text("主密码").foregroundColor(Theme.placeholder))
                     }
                 }
-                .font(.system(size: 16.5))
-                .foregroundStyle(.white)
+                .font(.system(size: 16))
+                .foregroundStyle(Theme.text)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .textContentType(.password)
@@ -301,38 +302,32 @@ struct LockScreenView: View {
                 } label: {
                     Image(systemName: model.showPassword ? "eye.slash" : "eye")
                         .font(.system(size: 15))
-                        .foregroundStyle(.white.opacity(model.showPassword ? 0.95 : 0.5))
+                        .foregroundStyle(model.showPassword ? Theme.brass : Theme.text2)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(model.showPassword ? "隐藏密码" : "显示密码")
             }
-            .padding(.horizontal, 18)
-            .frame(height: 56)
+            .padding(.horizontal, 16)
+            .frame(height: 50)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.white.opacity(0.07))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Theme.fieldBackground)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Theme.strokeStrong, lineWidth: 1)
             )
-
-            if !model.hint.isEmpty {
-                Text("密码提示：\(model.hint)")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .frame(maxWidth: .infinity)
-            }
 
             Button {
                 Task { await model.submitPassword() }
             } label: {
                 if model.isAuthenticating {
-                    ProgressView().tint(Color(hex: "#3D2FB8")!)
+                    ProgressView().tint(Theme.inkOnBrass)
                 } else {
                     Text(model.isLockedOut ? "请等待 \(model.lockoutRemaining) 秒" : "解锁")
                 }
             }
-            .buttonStyle(SolidWhiteButtonStyle(enabled: model.canRetry))
+            .buttonStyle(PrimaryButtonStyle(enabled: model.canRetry))
             .disabled(!model.canRetry)
             .padding(.top, 2)
 
@@ -347,18 +342,18 @@ struct LockScreenView: View {
             }
 
             if model.hasGesture {
-                Button("使用手势解锁") {
+                Button {
                     model.switchTo(.gesture)
+                } label: {
+                    Label("使用手势解锁", systemImage: "circle.grid.cross")
                 }
-                .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(Theme.text2)
-                .padding(.top, 2)
+                .buttonStyle(GlassButtonStyle())
             }
 
             if let error = model.errorText {
                 Text(error)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color(hex: "#FF9AA5")!)
+                    .foregroundStyle(Theme.danger)
                     .multilineTextAlignment(.center)
                     .padding(.top, 2)
             }
@@ -366,11 +361,13 @@ struct LockScreenView: View {
             Button("忘记主密码？") {
                 showForgot = true
             }
-            .font(.system(size: 12.5))
-            .foregroundStyle(.white.opacity(0.5))
-            .padding(.top, 4)
+            .font(.system(size: 13))
+            .foregroundStyle(Theme.text2)
+            .underline(true, color: Theme.strokeStrong)
+            .padding(.top, 6)
+            .padding(.bottom, 4)
         }
-        .padding(.top, 26)
+        .padding(.top, 24)
     }
 
     private var gestureBox: some View {
@@ -396,14 +393,16 @@ struct LockScreenView: View {
             if let error = model.errorText {
                 Text(error)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color(hex: "#FF9AA5")!)
+                    .foregroundStyle(Theme.danger)
             }
 
-            Button("改用主密码") {
+            Button {
                 model.switchTo(.password)
+            } label: {
+                Label("改用主密码", systemImage: "key.fill")
             }
-            .font(.system(size: 13.5, weight: .medium))
-            .foregroundStyle(Theme.text2)
+            .buttonStyle(GlassButtonStyle())
+            .padding(.horizontal, 30)
         }
         .padding(.top, 8)
     }

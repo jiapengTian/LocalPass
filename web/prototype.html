@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>私钥库 · 全功能交互原型</title>
+<style>
+  :root{
+    --ink0:#070911; --ink1:#0B0E1A;
+    --violet:#7C6CFF; --violet2:#9B8CFF; --cyan:#3FD9F5; --mint:#3EE6A8;
+    --amber:#FFC061; --pink:#FF7AB6; --danger:#FF6B7A;
+    --text:#F3F5FF;
+    --text2:rgba(235,239,255,.72);
+    --text3:rgba(235,239,255,.58);
+    --placeholder:rgba(214,218,240,.62);
+    --surface:rgba(255,255,255,.09);
+    --surface2:rgba(255,255,255,.13);
+    --stroke:rgba(255,255,255,.16);
+    --card:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.05));
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--ink0);color:var(--text);
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;
+  }
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  input{font:inherit}
+
+  /* 手机外壳 */
+  .device{
+    width:390px;height:800px;border-radius:44px;padding:10px;position:relative;
+    background:linear-gradient(180deg,#1b1f2e,#0c0f18);
+    box-shadow:0 40px 90px -30px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.08);
+    flex:none;
+  }
+  .screen{
+    position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;
+    background:
+      radial-gradient(120% 80% at 12% 0%,rgba(124,108,255,.42),transparent 60%),
+      radial-gradient(90% 70% at 92% 12%,rgba(63,217,245,.2),transparent 55%),
+      radial-gradient(120% 80% at 40% 105%,rgba(255,122,182,.16),transparent 60%),
+      linear-gradient(180deg,#0B0E1A,#080A13);
+    display:flex;flex-direction:column;
+  }
+  .view{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden}
+  .view.active{display:flex}
+  .scroll{flex:1;overflow-y:auto;scrollbar-width:none}
+  .scroll::-webkit-scrollbar{display:none}
+
+  .statusbar{display:flex;justify-content:space-between;font-size:12px;padding:14px 20px 4px;opacity:.85;flex:none}
+  .nav{display:flex;align-items:center;gap:10px;padding:6px 16px 10px;flex:none}
+  .nav .t{flex:1;text-align:center;font-size:16px;font-weight:650}
+  .navbtn{color:var(--violet2);font-size:15px;font-weight:600;padding:6px 2px;min-width:44px}
+  .navbtn.right{text-align:right}
+  .iconbtn{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;
+           background:var(--surface);border:1px solid var(--stroke);font-size:16px;flex:none}
+  .iconbtn.accent{background:linear-gradient(135deg,#6A5BFF,#A26BFF,#FF7AB6);border-color:transparent}
+
+  /* 通用 */
+  .card{background:var(--card);border:1px solid var(--stroke);border-radius:18px;
+        box-shadow:0 16px 34px -20px rgba(0,0,0,.9)}
+  .label{font-size:11.5px;font-weight:700;letter-spacing:.08em;color:var(--text3);
+         margin:18px 2px 8px;text-transform:uppercase}
+  .field{width:100%;height:46px;border-radius:12px;padding:0 13px;font-size:14.5px;
+         background:var(--surface);border:1px solid var(--stroke);color:var(--text);outline:none;
+         transition:.2s}
+  .field::placeholder{color:var(--placeholder)}
+  .field:focus{border-color:rgba(124,108,255,.65);box-shadow:0 0 0 3px rgba(124,108,255,.18)}
+  .btn{width:100%;height:52px;border-radius:16px;font-size:15.5px;font-weight:650;
+       display:flex;align-items:center;justify-content:center;gap:8px;transition:.15s}
+  .btn:active{transform:scale(.98)}
+  .btn.primary{background:linear-gradient(135deg,#6A5BFF,#A26BFF,#FF7AB6);color:#fff;
+               box-shadow:0 16px 34px -16px rgba(124,108,255,.9)}
+  .btn.ghost{background:var(--surface2);border:1px solid var(--stroke)}
+  .btn.white{background:#fff;color:#3D2FB8}
+  .chip{display:inline-flex;align-items:center;height:34px;padding:0 15px;border-radius:999px;
+        font-size:13.5px;font-weight:550;color:var(--text2);background:var(--surface);
+        border:1px solid var(--stroke);white-space:nowrap;transition:.2s}
+  .chip.on{background:linear-gradient(135deg,#6A5BFF,#A26BFF,#FF7AB6);color:#fff;border-color:transparent;font-weight:650}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 16px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+
+  /* 锁屏 */
+  .lock{flex:1;display:flex;flex-direction:column;align-items:center;padding:0 24px}
+  .logo{width:96px;height:96px;border-radius:28px;margin-top:54px;display:grid;place-items:center;
+        font-size:42px;background:linear-gradient(135deg,#6A5BFF,#A26BFF,#FF7AB6);
+        box-shadow:0 26px 60px -20px rgba(124,108,255,.95),inset 0 1px 0 rgba(255,255,255,.35)}
+  .lock h1{font-size:28px;margin:22px 0 6px;font-weight:750}
+  .lock .sub{font-size:13.5px;color:var(--text2)}
+  .glassfield{display:flex;align-items:center;gap:10px;width:100%;height:56px;padding:0 16px;
+              margin-top:26px;border-radius:18px;background:rgba(255,255,255,.1);
+              border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(18px)}
+  .glassfield input{flex:1;border:0;outline:none;background:none;color:#fff;font-size:16px}
+  .glassfield input::placeholder{color:rgba(235,239,255,.55)}
+  .lock .actions{width:100%;margin-top:14px;display:flex;flex-direction:column;gap:10px}
+  .err{color:#FF9AA5;font-size:13px;min-height:18px;margin-top:10px;text-align:center}
+  .foot{margin-top:auto;padding:26px 0 22px;text-align:center;font-size:11.5px;color:var(--text3);line-height:1.8}
+
+  /* 首页头部 */
+  .hero{margin:6px 16px 0;padding:16px;border-radius:24px;
+        background:linear-gradient(150deg,rgba(124,108,255,.24),rgba(63,217,245,.06) 55%,rgba(255,122,182,.14));
+        border:1px solid rgba(255,255,255,.14);box-shadow:0 22px 50px -28px rgba(124,108,255,.9)}
+  .hero .row{display:flex;gap:12px;align-items:flex-start}
+  .mark{width:52px;height:52px;border-radius:17px;display:grid;place-items:center;font-size:24px;
+        background:linear-gradient(135deg,#6A5BFF,#A26BFF,#FF7AB6);box-shadow:0 14px 30px -14px rgba(124,108,255,.95)}
+  .hello{font-size:10.5px;font-weight:700;letter-spacing:.14em;color:rgba(235,239,255,.55)}
+  .title{font-size:26px;font-weight:780;letter-spacing:-.03em;margin-top:3px}
+  .stats{font-size:12px;color:var(--text3);margin-top:4px}
+  .statrow{display:flex;gap:8px;margin-top:14px}
+  .statpill{flex:1;display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:14px;
+            background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1)}
+  .statpill b{font-size:14px;font-weight:750}
+  .statpill span{display:block;font-size:10.5px;color:rgba(235,239,255,.58);margin-top:1px}
+
+  /* 分段 */
+  .seg{display:flex;gap:4px;margin:12px 16px 0;padding:4px;border-radius:16px;
+       background:rgba(255,255,255,.07);border:1px solid var(--stroke)}
+  .seg button{flex:1;height:38px;border-radius:13px;font-size:13.5px;font-weight:600;color:var(--text2);
+              display:flex;align-items:center;justify-content:center;gap:7px;transition:.2s}
+  .seg button.on{background:linear-gradient(135deg,#6A5BFF,#A26BFF,#FF7AB6);color:#fff;
+                 box-shadow:0 10px 24px -12px rgba(124,108,255,.95)}
+
+  /* 列表 */
+  .search{margin:10px 16px 0;display:flex;align-items:center;gap:9px;height:44px;padding:0 13px;
+          border-radius:14px;background:var(--surface);border:1px solid var(--stroke)}
+  .search input{flex:1;border:0;outline:none;background:none;color:var(--text);font-size:14px}
+  .search input::placeholder{color:var(--placeholder)}
+  .list{padding:12px 16px 26px;display:flex;flex-direction:column;gap:9px}
+  .item{display:flex;align-items:center;gap:13px;padding:13px;border-radius:18px;
+        background:var(--card);border:1px solid var(--stroke);cursor:pointer;transition:.15s}
+  .item:active{transform:scale(.985)}
+  .avatar{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:19px;flex:none;
+          border:1px solid rgba(255,255,255,.12)}
+  .item .t{font-size:15.5px;font-weight:650;display:flex;align-items:center;gap:6px}
+  .item .u{font-size:12.5px;color:var(--text2);margin-top:2px}
+  .pin{width:6px;height:6px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--amber)}
+  .copy{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;flex:none;
+        background:rgba(124,108,255,.16);border:1px solid rgba(124,108,255,.28);color:var(--violet2)}
+  .empty{padding:60px 24px;text-align:center;color:var(--text2);font-size:13.5px;line-height:1.8}
+
+  /* 媒体 */
+  .mediatools{display:flex;gap:10px;align-items:center;padding:12px 16px 0}
+  .miniseg{display:flex;flex:1;background:var(--surface);border:1px solid var(--stroke);border-radius:13px;padding:3px}
+  .miniseg button{flex:1;height:32px;border-radius:10px;font-size:13px;font-weight:600;color:var(--text3)}
+  .miniseg button.on{background:var(--surface2);color:var(--text)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:12px 16px 26px}
+  .cell{aspect-ratio:1;border-radius:14px;position:relative;overflow:hidden;cursor:pointer;
+        border:1px solid var(--stroke);display:grid;place-items:center;font-size:26px;color:#fff}
+  .cell .badge{position:absolute;right:6px;bottom:6px;font-size:10px;font-weight:650;padding:2px 6px;
+               border-radius:7px;background:rgba(6,8,16,.72)}
+
+  /* 详情 */
+  .detail{padding:8px 16px 30px}
+  .heroicon{width:76px;height:76px;border-radius:24px;margin:6px auto 12px;display:grid;place-items:center;font-size:34px}
+  .dtitle{text-align:center;font-size:23px;font-weight:750}
+  .dtags{display:flex;justify-content:center;gap:7px;margin-top:9px;flex-wrap:wrap}
+  .tag{font-size:11.5px;padding:3px 10px;border-radius:999px;background:rgba(124,108,255,.16);
+       border:1px solid rgba(124,108,255,.26);color:var(--violet2)}
+  .kv{display:flex;align-items:center;gap:12px;padding:14px}
+  .kv .k{font-size:10.5px;font-weight:650;letter-spacing:.04em;color:var(--text3)}
+  .kv .v{font-size:15px;margin-top:3px;word-break:break-all}
+  .kv .v.mono{font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em}
+  .divider{height:1px;background:var(--stroke);margin-left:14px}
+  .miniactions{display:flex;gap:14px;color:var(--violet2);font-size:16px}
+
+  /* 设置 / 表单 */
+  .section{padding:0 16px}
+  .srow{display:flex;align-items:center;gap:12px;padding:14px;width:100%;text-align:left}
+  .srow:active{background:rgba(255,255,255,.05)}
+  .ico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:15px;flex:none;color:#fff}
+  .srow .sub{font-size:11.5px;color:var(--text3);margin-top:2px}
+  .switch{width:50px;height:30px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;
+          flex:none;border:1px solid var(--stroke);transition:.2s}
+  .switch i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+  .switch.on{background:linear-gradient(135deg,#2BD98A,#12B470);border-color:transparent}
+  .switch.on i{left:23px}
+
+  /* 弹层 */
+  .backdrop{position:absolute;inset:0;background:rgba(4,5,12,.6);backdrop-filter:blur(4px);
+            display:none;z-index:40}
+  .backdrop.show{display:block}
+  .sheet{position:absolute;left:0;right:0;bottom:0;z-index:41;max-height:88%;overflow-y:auto;
+         background:linear-gradient(180deg,#161A2E,#0E1120);border-top:1px solid rgba(255,255,255,.18);
+         border-radius:26px 26px 0 0;padding:8px 18px 24px;transform:translateY(101%);transition:transform .35s cubic-bezier(.22,.8,.24,1)}
+  .sheet.show{transform:none}
+  .grabber{width:38px;height:4px;border-radius:99px;background:rgba(255,255,255,.25);margin:6px auto 5px}
+  .sheet h3{font-size:16px;margin:8px 0 14px;text-align:center;font-weight:650}
+  .warn{border-radius:15px;padding:13px;background:rgba(255,192,97,.1);border:1px solid rgba(255,192,97,.24);
+        font-size:12px;line-height:1.7;color:var(--text2)}
+  .warn b{color:#FFD79A;display:block;margin-bottom:4px;font-size:13px}
+
+  .toast{position:absolute;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:60;
+         background:rgba(22,26,44,.95);border:1px solid rgba(255,255,255,.18);padding:10px 18px;
+         border-radius:14px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;max-width:86%}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  .caption{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font-size:12px;
+           color:rgba(235,239,255,.4);white-space:nowrap}
+  @media (max-height:880px){ .device{transform:scale(.9);transform-origin:center} }
+</style>
+</head>
+<body>
+<noscript>
+  <div style="position:fixed;inset:0;z-index:999;background:#070911;color:#F3F5FF;
+              display:flex;flex-direction:column;align-items:center;justify-content:center;
+              gap:14px;padding:40px;text-align:center;font-size:15px;line-height:1.9">
+    <div style="font-size:40px">⚠️</div>
+    <div style="font-size:18px;font-weight:700">这个预览环境禁用了 JavaScript</div>
+    <div style="color:rgba(235,239,255,.72);max-width:520px">
+      所以原型里的按钮点了没有反应。<br>
+      请用浏览器直接打开下面任一地址：
+    </div>
+    <div style="font-family:ui-monospace,Menlo,monospace;font-size:13px;
+                background:rgba(124,108,255,.16);border:1px solid rgba(124,108,255,.3);
+                padding:12px 18px;border-radius:12px;color:#C9C2FF">
+      http://localhost:4173/prototype.html
+    </div>
+    <div style="color:rgba(235,239,255,.5);font-size:12.5px">
+      或者双击文件用 Chrome / Edge 打开：<br>
+      LocalPass\web\prototype.html
+    </div>
+  </div>
+</noscript>
+
+<div class="device">
+  <div class="screen" id="screen">
+
+    <!-- ============ 锁屏 ============ -->
+    <div class="view active" id="v-lock">
+      <div class="statusbar"><span>9:41</span><span>▲ 5G ▮</span></div>
+      <div class="lock">
+        <div class="logo" id="logoBtn" style="cursor:pointer">🛡️</div>
+        <h1>私钥库</h1>
+        <div class="sub">演示版：随便输几个字，或直接点「解锁」</div>
+        <div class="glassfield">
+          <span style="opacity:.55">🔑</span>
+          <input id="pw" type="password" placeholder="主密码（输入任意字符演示）">
+          <button id="eye" style="opacity:.6;font-size:16px">👁</button>
+        </div>
+        <div class="actions">
+          <button class="btn white" id="unlock">解锁</button>
+          <button class="btn ghost" id="fakeFace">😊 使用 Face ID 解锁</button>
+          <button style="font-size:13px;color:var(--text2);padding:8px" id="toPattern">使用手势解锁</button>
+        </div>
+        <div class="err" id="lockErr"></div>
+        <button style="font-size:12.5px;color:rgba(235,239,255,.5);padding:6px" id="forgot">忘记主密码？</button>
+        <div class="foot">🛡 数据只保存在这台设备上<br>忘记主密码将无法找回</div>
+      </div>
+    </div>
+
+    <!-- ============ 首页 ============ -->
+    <div class="view" id="v-home">
+      <div class="statusbar"><span>9:41</span><span>▲ 5G ▮</span></div>
+
+      <div class="hero">
+        <div class="row">
+          <div class="mark" id="vaultMark">🛡️</div>
+          <div style="flex:1;min-width:0">
+            <div class="hello">本地保险箱</div>
+            <div class="title" id="vaultTitle">密码库</div>
+            <div class="stats" id="vaultStats"></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button class="iconbtn" id="openSettings">⚙</button>
+            <button class="iconbtn accent" id="addItem">＋</button>
+          </div>
+        </div>
+        <div class="statrow">
+          <div class="statpill"><span>🔑</span><div><b id="stItems">0</b><span>条账号记录</span></div></div>
+          <div class="statpill"><span>🖼</span><div><b id="stMedia">0</b><span>个媒体文件</span></div></div>
+        </div>
+      </div>
+
+      <div class="seg">
+        <button class="on" id="tabPw">🔑 密码库</button>
+        <button id="tabMedia">🖼 图片视频库</button>
+      </div>
+
+      <!-- 密码面板 -->
+      <div id="panePw" style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+        <div class="chips" id="catChips" style="margin-top:12px"></div>
+        <div class="search">
+          <span style="opacity:.5">🔍</span>
+          <input id="search" placeholder="搜索名称、账号、标签">
+        </div>
+        <div class="scroll"><div class="list" id="itemList"></div></div>
+      </div>
+
+      <!-- 媒体面板 -->
+      <div id="paneMedia" style="flex:1;display:none;flex-direction:column;overflow:hidden">
+        <div class="mediatools">
+          <div class="miniseg" id="mediaFilter">
+            <button class="on" data-f="all">全部</button>
+            <button data-f="image">照片</button>
+            <button data-f="video">视频</button>
+          </div>
+          <button class="chip" id="importMedia">＋ 导入</button>
+        </div>
+        <div class="scroll"><div class="grid" id="mediaGrid"></div></div>
+      </div>
+    </div>
+
+    <!-- ============ 详情 ============ -->
+    <div class="view" id="v-detail">
+      <div class="statusbar"><span>9:41</span><span>▲ 5G ▮</span></div>
+      <div class="nav">
+        <button class="iconbtn" id="detailBack">‹</button>
+        <div style="flex:1"></div>
+        <button class="navbtn" id="detailEdit">编辑</button>
+      </div>
+      <div class="scroll"><div class="detail" id="detailBody"></div></div>
+    </div>
+
+    <!-- ============ 编辑器 ============ -->
+    <div class="view" id="v-editor">
+      <div class="statusbar"><span>9:41</span><span>▲ 5G ▮</span></div>
+      <div class="nav">
+        <button class="navbtn" id="editCancel">取消</button>
+        <div class="t" id="editTitle">新增账号</div>
+        <button class="navbtn right" id="editSave">保存</button>
+      </div>
+      <div class="scroll"><div class="section" id="editorBody"></div></div>
+    </div>
+
+    <!-- ============ 设置 ============ -->
+    <div class="view" id="v-settings">
+      <div class="statusbar"><span>9:41</span><span>▲ 5G ▮</span></div>
+      <div class="nav">
+        <button class="iconbtn" id="settingsBack">‹</button>
+        <div class="t">设置</div>
+        <div style="width:38px"></div>
+      </div>
+      <div class="scroll"><div class="section" id="settingsBody"></div></div>
+    </div>
+
+    <!-- 弹层 -->
+    <div class="backdrop" id="backdrop"></div>
+    <div class="sheet" id="sheet"></div>
+    <div class="toast" id="toast"></div>
+
+  </div>
+</div>
+
+<div class="caption">交互原型 · 数据只存在当前页面，刷新即重置</div>
+
+<script>
+/* ============ 演示数据 ============ */
+const CATS = [
+  { id:'website', name:'网站', icon:'🌐', color:'#4C8DFF' },
+  { id:'app', name:'软件', icon:'▦', color:'#9B7BFF' },
+  { id:'email', name:'邮箱', icon:'✉️', color:'#2BB6B6' },
+  { id:'bank', name:'金融', icon:'💳', color:'#35C27A' },
+  { id:'server', name:'服务器', icon:'🖥', color:'#F5A244' },
+  { id:'other', name:'其他', icon:'📦', color:'#8C93A6' },
+];
+let items = [
+  { id:1, title:'淘宝', user:'me@example.com', pw:'P@ssw0rd-2026', url:'taobao.com', cat:'website', tags:['购物','常用'], pin:true, icon:'🛍', color:'#FF5000', note:'2024 年换过绑定手机' },
+  { id:2, title:'招商银行', user:'6225 ···· 8899', pw:'bank#8821', url:'cmbchina.com', cat:'bank', tags:['重要'], pin:true, icon:'💳', color:'#35C27A', note:'' },
+  { id:3, title:'iCloud 邮箱', user:'someone@icloud.com', pw:'icloud-pass', url:'icloud.com', cat:'email', tags:['邮箱'], pin:false, icon:'☁️', color:'#3693F3', note:'' },
+  { id:4, title:'阿里云服务器', user:'root@47.100.**.**', pw:'Server!2025', url:'aliyun.com', cat:'server', tags:['工作'], pin:false, icon:'🖥', color:'#FF6A00', note:'生产环境，谨慎操作' },
+  { id:5, title:'微信', user:'+86 138 ···· 0000', pw:'wx123456', url:'weixin.qq.com', cat:'app', tags:['常用'], pin:false, icon:'💬', color:'#07C160', note:'' },
+];
+let media = [
+  { id:1, kind:'image', name:'海边.jpg', size:'1.2 MB', color:'#FF8A65', icon:'🌅' },
+  { id:2, kind:'video', name:'孩子生日.mov', size:'38 MB', dur:'0:42', color:'#4C8DFF', icon:'🎬' },
+  { id:3, kind:'image', name:'身份证正面.jpg', size:'820 KB', color:'#4DD0A5', icon:'🪪' },
+  { id:4, kind:'image', name:'合同扫描.png', size:'2.1 MB', color:'#B39DFF', icon:'📄' },
+  { id:5, kind:'video', name:'旅行片段.mp4', size:'96 MB', dur:'1:15', color:'#FFB74D', icon:'🏔' },
+  { id:6, kind:'image', name:'截图 2026.png', size:'640 KB', color:'#4DD0E1', icon:'🖼' },
+];
+let customCats = [];
+let filterCat = null, filterMedia = 'all', searchText = '', editingId = null, detailId = null;
+
+/* ============ 路由 ============ */
+const views = ['lock','home','detail','editor','settings'];
+function show(name){
+  views.forEach(v => document.getElementById('v-'+v).classList.toggle('active', v===name));
+  if(name==='home') renderHome();
+  if(name==='settings') renderSettings();
+  if(name==='detail') renderDetail();
+  if(name==='editor') renderEditor();
+}
+function allCats(){ return CATS.concat(customCats); }
+function catOf(id){ return allCats().find(c=>c.id===id) || CATS[5]; }
+
+/* ============ 锁屏 ============ */
+const pw = document.getElementById('pw');
+document.getElementById('eye').onclick = () => {
+  pw.type = pw.type==='password' ? 'text' : 'password';
+  document.getElementById('eye').textContent = pw.type==='password' ? '👁' : '🙈';
+};
+document.getElementById('unlock').onclick = () => {
+  document.getElementById('lockErr').textContent = '';
+  show('home');
+  toast(pw.value.trim() ? '已解锁（演示）' : '演示模式：不需要真实密码');
+};
+pw.addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('unlock').click(); });
+document.getElementById('logoBtn').onclick = () => { show('home'); toast('演示模式：已进入'); };
+document.getElementById('fakeFace').onclick = () => { show('home'); toast('系统验证通过（模拟）'); };
+document.getElementById('toPattern').onclick = () => toast('真机上会切到九宫格手势');
+document.getElementById('forgot').onclick = () => sheetForgot();
+
+/* ============ 首页 ============ */
+function renderHome(){
+  document.getElementById('stItems').textContent = items.length;
+  document.getElementById('stMedia').textContent = media.length;
+  document.getElementById('vaultTitle').textContent = pane==='pw' ? '密码库' : '图片视频库';
+  document.getElementById('vaultMark').textContent = pane==='pw' ? '🛡️' : '🖼';
+  document.getElementById('vaultStats').textContent = pane==='pw'
+    ? (items.length ? `共 ${items.length} 条记录 · 只存本机` : '还没有记录 · 只存本机')
+    : `共 ${media.length} 个文件 · ${media.filter(m=>m.kind==='image').length} 张照片 · ${media.filter(m=>m.kind==='video').length} 个视频`;
+  renderChips(); renderItems(); renderMedia();
+}
+let pane = 'pw';
+document.getElementById('tabPw').onclick = () => {
+  pane='pw'; renderHome();
+  document.getElementById('tabPw').classList.add('on'); document.getElementById('tabMedia').classList.remove('on');
+  document.getElementById('panePw').style.display='flex'; document.getElementById('paneMedia').style.display='none';
+  document.getElementById('addItem').style.display='grid';
+};
+document.getElementById('tabMedia').onclick = () => {
+  pane='media'; renderHome();
+  document.getElementById('tabMedia').classList.add('on'); document.getElementById('tabPw').classList.remove('on');
+  document.getElementById('paneMedia').style.display='flex'; document.getElementById('panePw').style.display='none';
+  document.getElementById('addItem').style.display='none';
+};
+
+function renderChips(){
+  const box = document.getElementById('catChips');
+  box.innerHTML = `<button class="chip ${filterCat?'':'on'}" data-cat="">全部</button>` +
+    allCats().map(c=>`<button class="chip ${filterCat===c.id?'on':''}" data-cat="${c.id}">${c.name}</button>`).join('') +
+    `<button class="chip" data-newcat="1">＋ 分类</button>`;
+  box.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
+    filterCat = b.dataset.cat || null; renderChips(); renderItems();
+  });
+  box.querySelector('[data-newcat]').onclick = () => sheetCategory(null);
+}
+
+function visibleItems(){
+  let list = items.slice();
+  if(filterCat) list = list.filter(i=>i.cat===filterCat);
+  const q = searchText.trim().toLowerCase();
+  if(q) list = list.filter(i => (i.title+i.user+i.url+i.tags.join('')).toLowerCase().includes(q));
+  return list.sort((a,b)=> (b.pin?1:0)-(a.pin?1:0));
+}
+
+function renderItems(){
+  const box = document.getElementById('itemList');
+  const list = visibleItems();
+  if(!list.length){
+    box.innerHTML = `<div class="empty">${items.length?'没有找到匹配的记录':'还没有任何记录'}<br><span style="font-size:12px;opacity:.7">${items.length?'换个关键词或清除筛选':'点右上角 ＋ 添加第一条'}</span></div>`;
+    return;
+  }
+  box.innerHTML = list.map(i=>`
+    <div class="item" data-id="${i.id}">
+      <div class="avatar" style="background:${i.color}26;color:${i.color};border-color:${i.color}44">${i.icon}</div>
+      <div style="flex:1;min-width:0">
+        <div class="t">${i.pin?'<span class="pin"></span>':''}${esc(i.title)}</div>
+        <div class="u">${esc(i.user||'未填写账号')}</div>
+      </div>
+      <button class="copy" data-copy="${i.id}">⧉</button>
+    </div>`).join('');
+  box.querySelectorAll('.item').forEach(el => el.onclick = (e) => {
+    if(e.target.closest('[data-copy]')) return;
+    detailId = +el.dataset.id; show('detail');
+  });
+  box.querySelectorAll('[data-copy]').forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    const it = items.find(x=>x.id===+b.dataset.copy);
+    navigator.clipboard?.writeText(it.pw).catch(()=>{});
+    toast('密码已复制（30 秒后自动清空）');
+  });
+}
+
+document.getElementById('search').oninput = e => { searchText = e.target.value; renderItems(); };
+
+function renderMedia(){
+  const grid = document.getElementById('mediaGrid');
+  const list = media.filter(m => filterMedia==='all' || m.kind===filterMedia);
+  if(!list.length){ grid.innerHTML = `<div class="empty" style="grid-column:1/-1">这个筛选下没有内容</div>`; return; }
+  grid.innerHTML = list.map(m=>`
+    <div class="cell" data-mid="${m.id}" style="background:linear-gradient(150deg,${m.color},${m.color}99)">
+      ${m.kind==='video'?'▶':'🖼'}
+      <div class="badge">${m.kind==='video'? m.dur : m.size}</div>
+    </div>`).join('');
+  grid.querySelectorAll('[data-mid]').forEach(el => el.onclick = () => {
+    const m = media.find(x=>x.id===+el.dataset.mid);
+    sheetViewer(m);
+  });
+}
+document.getElementById('mediaFilter').onclick = e => {
+  const b = e.target.closest('[data-f]'); if(!b) return;
+  filterMedia = b.dataset.f;
+  document.querySelectorAll('#mediaFilter button').forEach(x=>x.classList.toggle('on', x===b));
+  renderMedia();
+};
+document.getElementById('importMedia').onclick = () => {
+  media.push({ id: Date.now(), kind:'image', name:`新照片 ${media.length+1}.jpg`, size:'1.0 MB', color:'#7C6CFF', icon:'🖼' });
+  renderHome(); toast('已加密导入（模拟）');
+};
+
+/* ============ 详情 ============ */
+function renderDetail(){
+  const i = items.find(x=>x.id===detailId);
+  if(!i){ show('home'); return; }
+  const c = catOf(i.cat);
+  document.getElementById('detailBody').innerHTML = `
+    <div class="heroicon" style="background:${i.color}26;color:${i.color};border:1px solid ${i.color}44">${i.icon}</div>
+    <div class="dtitle">${esc(i.title)}</div>
+    <div class="dtags"><span class="tag">${c.name}</span>${i.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="kv">
+        <div style="flex:1"><div class="k">账号</div><div class="v">${esc(i.user||'未填写')}</div></div>
+        <button class="copy" data-c="user">⧉</button>
+      </div>
+      <div class="divider"></div>
+      <div class="kv">
+        <div style="flex:1"><div class="k">密码</div><div class="v mono" id="pwv">••••••••••</div></div>
+        <div class="miniactions"><button data-reveal>👁</button><button class="copy" data-c="pw">⧉</button></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="kv"><div style="flex:1"><div class="k">网址</div><div class="v" style="color:var(--violet2)">${esc(i.url)}</div></div></div>
+      ${i.note?`<div class="divider"></div><div class="kv"><div style="flex:1"><div class="k">备注</div><div class="v" style="font-size:13px;color:var(--text2)">${esc(i.note)}</div></div></div>`:''}
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="kv"><div style="flex:1"><div class="k">创建时间</div><div class="v" style="font-size:12px;color:var(--text3)">2026年11月1日 10:02</div></div></div>
+      <div class="divider"></div>
+      <div class="kv"><div style="flex:1"><div class="k">最近修改</div><div class="v" style="font-size:12px;color:var(--text3)">2026年11月16日 09:00</div></div></div>
+    </div>
+
+    <button class="btn ghost" id="dPin" style="margin-top:14px">${i.pin?'取消置顶':'置顶显示'}</button>
+    <button class="btn ghost" id="dDelete" style="margin-top:10px;color:#FF9AA5">删除这条记录</button>
+    <div style="text-align:center;font-size:11px;color:var(--text3);margin-top:16px">本机加密存储 · AES-256-GCM</div>
+  `;
+  document.querySelector('[data-reveal]').onclick = () => {
+    const v = document.getElementById('pwv');
+    const on = v.textContent.includes('•');
+    v.textContent = on ? i.pw : '••••••••••';
+  };
+  document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+    navigator.clipboard?.writeText(b.dataset.c==='pw'? i.pw : i.user).catch(()=>{});
+    toast(b.dataset.c==='pw'?'密码已复制':'账号已复制');
+  });
+  document.getElementById('dPin').onclick = () => { i.pin = !i.pin; renderDetail(); toast(i.pin?'已置顶':'已取消置顶'); };
+  document.getElementById('dDelete').onclick = () => {
+    if(!confirm(`删除「${i.title}」？`)) return;
+    items = items.filter(x=>x.id!==i.id);
+    show('home'); toast('已删除');
+  };
+}
+document.getElementById('detailBack').onclick = () => show('home');
+document.getElementById('detailEdit').onclick = () => { editingId = detailId; show('editor'); };
+
+/* ============ 编辑器 ============ */
+function renderEditor(){
+  const it = items.find(x=>x.id===editingId);
+  const isNew = !it;
+  document.getElementById('editTitle').textContent = isNew ? '新增账号' : '编辑账号';
+  const e = it || { title:'', user:'', pw:'', url:'', note:'', cat:'website', tags:[], icon:'🌐', color:'#4C8DFF' };
+  const cats = allCats();
+  document.getElementById('editorBody').innerHTML = `
+    <div class="label" style="margin-top:6px">基本信息</div>
+    <div class="card" style="padding:14px">
+      <div style="display:flex;gap:12px;align-items:flex-start">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+          <div class="avatar" style="width:54px;height:54px;border-radius:16px;font-size:24px;background:${e.color}26;color:${e.color};border-color:${e.color}44">${e.icon}</div>
+          <div class="chip" style="height:24px;font-size:11px;padding:0 9px;color:var(--violet2);background:rgba(124,108,255,.24)">上传图标</div>
+        </div>
+        <div style="flex:1">
+          <input class="field" id="eTitle" placeholder="名称，例如：淘宝" value="${esc(e.title)}">
+          <div style="font-size:11px;color:var(--text3);margin-top:8px">填写网址后自动识别图标，或手动上传</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="label">账号与密码</div>
+    <div class="card" style="padding:14px">
+      <input class="field" id="eUser" placeholder="账号 / 用户名 / 邮箱" value="${esc(e.user)}">
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <input class="field" id="ePw" type="password" placeholder="密码" value="${esc(e.pw)}">
+        <button class="iconbtn" id="eEye">👁</button>
+      </div>
+      <input class="field" id="eUrl" placeholder="网址（可选，用来自动识别图标）" value="${esc(e.url)}" style="margin-top:10px">
+    </div>
+
+    <div class="label">分类</div>
+    <div class="chips" style="padding:0;flex-wrap:wrap" id="eCats">
+      ${cats.map(c=>`<button class="chip ${e.cat===c.id?'on':''}" data-c="${c.id}">${c.name}</button>`).join('')}
+      <button class="chip" data-newcat="1">＋ 新分类</button>
+    </div>
+
+    <div class="label">标签</div>
+    <div class="card" style="padding:14px">
+      <div style="font-size:11.5px;color:var(--text3)">${e.tags.length? '已选：'+e.tags.join('、') : '还没有标签，输入后可在所有记录里复用'}</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <input class="field" id="eTag" placeholder="输入新标签">
+        <button class="iconbtn" id="eTagAdd" style="width:58px;font-size:13px;color:var(--violet2)">添加</button>
+      </div>
+    </div>
+
+    <div class="label">备注</div>
+    <div class="card" style="padding:14px">
+      <textarea class="field" id="eNote" style="height:90px;padding:12px;resize:none" placeholder="其他信息，同样会被加密">${esc(e.note)}</textarea>
+    </div>
+
+    <div style="text-align:center;font-size:11px;color:var(--text3);margin:16px 0 24px">所有字段都会加密写入本机文件</div>
+  `;
+  document.getElementById('eEye').onclick = () => {
+    const f = document.getElementById('ePw');
+    f.type = f.type==='password'?'text':'password';
+    document.getElementById('eEye').textContent = f.type==='password'?'👁':'🙈';
+  };
+  document.getElementById('eCats').onclick = ev => {
+    if(ev.target.closest('[data-newcat]')){ sheetCategory(null); return; }
+    const b = ev.target.closest('[data-c]'); if(!b) return;
+    document.querySelectorAll('#eCats [data-c]').forEach(x=>x.classList.toggle('on', x===b));
+    e.cat = b.dataset.c;
+  };
+  document.getElementById('eTagAdd').onclick = () => {
+    const v = document.getElementById('eTag').value.trim();
+    if(!v) return;
+    e.tags = [...new Set([...e.tags, ...v.split(/[,，\s]+/).filter(Boolean)])];
+    renderEditor(); toast('标签已添加');
+  };
+  document.getElementById('editCancel').onclick = () => show(etailBackTarget());
+  function etailBackTarget(){ return editingId ? 'detail' : 'home'; }
+  document.getElementById('editSave').onclick = () => {
+    const title = document.getElementById('eTitle').value.trim();
+    if(!title){ toast('请填写名称'); return; }
+    const data = {
+      title,
+      user: document.getElementById('eUser').value.trim(),
+      pw: document.getElementById('ePw').value,
+      url: document.getElementById('eUrl').value.trim(),
+      note: document.getElementById('eNote').value,
+      cat: e.cat,
+      tags: e.tags,
+    };
+    if(editingId){
+      const i = items.find(x=>x.id===editingId);
+      Object.assign(i, data); detailId = i.id; show('detail'); toast('已保存');
+    } else {
+      const c = catOf(e.cat);
+      items.push({ id: Date.now(), icon: c.icon, color: c.color, pin:false, ...data });
+      show('home'); toast('已新增');
+    }
+    editingId = null;
+  };
+}
+
+/* ============ 设置 ============ */
+function renderSettings(){
+  document.getElementById('settingsBody').innerHTML = `
+    <div class="label" style="margin-top:8px">解锁方式</div>
+    <div class="card">
+      <div class="srow"><div class="ico" style="background:linear-gradient(135deg,#3FD9F5,#2B8FD8)">😊</div>
+        <div style="flex:1"><div>系统验证解锁</div><div class="sub">已开启</div></div>
+        <div class="switch on"><i></i></div></div>
+      <div class="divider"></div>
+      <div class="srow"><div class="ico" style="background:linear-gradient(135deg,#7C6CFF,#5A48D8)">✋</div>
+        <div style="flex:1"><div>手势解锁</div><div class="sub">已设置</div></div>
+        <div style="color:var(--text3)">›</div></div>
+      <div class="divider"></div>
+      <div class="srow"><div class="ico" style="background:linear-gradient(135deg,#9B8CFF,#6A5BFF)">🔑</div>
+        <div style="flex:1"><div>修改主密码</div><div class="sub">主密码始终有效</div></div>
+        <div style="color:var(--text3)">›</div></div>
+    </div>
+
+    <div class="label">安全</div>
+    <div class="card">
+      <div class="srow"><div class="ico" style="background:linear-gradient(135deg,#FFC061,#F08C14)">⏱</div>
+        <div style="flex:1"><div>自动锁定</div><div class="sub">1 分钟</div></div>
+        <div style="color:var(--text3)">›</div></div>
+      <div class="divider"></div>
+      <div class="srow"><div class="ico" style="background:linear-gradient(135deg,#3FD9F5,#3E9BF5)">📋</div>
+        <div style="flex:1"><div>复制后自动清空剪贴板</div><div class="sub">30 秒后</div></div>
+        <div class="switch on" data-toggle><i></i></div></div>
+      <div class="divider"></div>
+      <div class="srow"><div class="ico" style="background:linear-gradient(135deg,#7C6CFF,#5A48D8)">🌐</div>
+        <div style="flex:1"><div>自动抓取网站图标</div><div class="sub">按网址读取 favicon</div></div>
+        <div class="switch on" data-toggle><i></i></div></div>
+    </div>
+
+    <div class="label">数据</div>
+    <div class="card">
+      <div class="srow" id="stCats"><div class="ico" style="background:linear-gradient(135deg,#FFC061,#F08C14)">🗂</div>
+        <div style="flex:1"><div>分类管理</div><div class="sub">改名 / 换图标 / 删除</div></div>
+        <div style="color:var(--text3)">›</div></div>
+      <div class="divider"></div>
+      <div class="srow" id="stExport"><div class="ico" style="background:linear-gradient(135deg,#3EE6A8,#12B470)">📤</div>
+        <div style="flex:1"><div>导出加密备份</div><div class="sub">独立密码加密的 .lpbk 文件</div></div>
+        <div style="color:var(--text3)">›</div></div>
+      <div class="divider"></div>
+      <div class="srow" id="stHealth"><div class="ico" style="background:linear-gradient(135deg,#9B8CFF,#6A5BFF)">🩺</div>
+        <div style="flex:1"><div>数据自检</div><div class="sub">查看库文件结构</div></div>
+        <div style="color:var(--text3)">›</div></div>
+    </div>
+
+    <div class="label">关于</div>
+    <div class="card">
+      <div class="srow"><div style="flex:1">账号记录</div><div style="color:var(--text3)">${items.length} 条</div></div>
+      <div class="divider"></div>
+      <div class="srow"><div style="flex:1">媒体文件</div><div style="color:var(--text3)">${media.length} 个</div></div>
+      <div class="divider"></div>
+      <div class="srow"><div style="flex:1">加密方式</div><div style="color:var(--text3)">AES-256-GCM</div></div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="srow" id="stErase" style="color:#FF9AA5"><div class="ico" style="background:linear-gradient(135deg,#FF6B7A,#C62E3E)">🗑</div>
+        <div style="flex:1">清空所有数据并重置</div></div>
+    </div>
+    <div style="text-align:center;font-size:11px;color:var(--text3);margin:18px 12px 30px;line-height:1.7">
+      数据只保存在本机，没有云端同步，也不会上传到任何服务器。
+    </div>
+  `;
+  document.querySelectorAll('[data-toggle]').forEach(sw => sw.onclick = () => {
+    sw.classList.toggle('on');
+    toast(sw.classList.contains('on') ? '已开启' : '已关闭');
+  });
+  document.getElementById('stCats').onclick = () => sheetCategory(null);
+  document.getElementById('stExport').onclick = () => toast('真机上会导出 .lpbk 加密备份');
+  document.getElementById('stHealth').onclick = () => sheetHealth();
+  document.getElementById('stErase').onclick = () => {
+    if(!confirm('清空所有数据？演示里只会重置当前页面')) return;
+    items = []; media = []; filterCat=null; show('home'); toast('已清空（演示）');
+  };
+}
+document.getElementById('openSettings').onclick = () => show('settings');
+document.getElementById('settingsBack').onclick = () => show('home');
+document.getElementById('addItem').onclick = () => { editingId = null; show('editor'); };
+
+/* ============ 弹层 ============ */
+const backdrop = document.getElementById('backdrop'), sheet = document.getElementById('sheet');
+function openSheet(html){ sheet.innerHTML = html; backdrop.classList.add('show'); sheet.classList.add('show'); }
+function closeSheet(){ backdrop.classList.remove('show'); sheet.classList.remove('show'); }
+backdrop.onclick = closeSheet;
+
+function sheetViewer(m){
+  openSheet(`
+    <div class="grabber"></div>
+    <div style="text-align:center;font-size:13px;color:var(--text2);margin-bottom:12px">${esc(m.name)}</div>
+    <div style="border-radius:18px;height:300px;display:grid;place-items:center;font-size:64px;
+                background:linear-gradient(150deg,${m.color},${m.color}88)">${m.kind==='video'?'▶':m.icon}</div>
+    <div style="display:flex;justify-content:center;gap:10px;margin-top:14px;font-size:12px;color:var(--text3)">
+      ${m.kind==='video'? '视频 · '+m.dur : '照片'} · ${m.size}
+    </div>
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button class="btn ghost" id="vSave">导出到本地</button>
+      <button class="btn ghost" id="vDel" style="color:#FF9AA5">删除</button>
+    </div>
+    <button class="btn primary" id="vClose" style="margin-top:10px">关闭</button>
+  `);
+  document.getElementById('vClose').onclick = closeSheet;
+  document.getElementById('vSave').onclick = () => toast('真机上会解密并保存到相册');
+  document.getElementById('vDel').onclick = () => {
+    media = media.filter(x=>x.id!==m.id); closeSheet(); renderHome(); toast('已删除');
+  };
+}
+
+function sheetCategory(cat){
+  const isNew = !cat;
+  openSheet(`
+    <div class="grabber"></div>
+    <h3>${isNew?'新增分类':'编辑分类'}</h3>
+    <div class="label" style="margin-top:0">名称</div>
+    <input class="field" id="cName" placeholder="例如：游戏" value="${cat?esc(cat.name):''}">
+    <div class="label">图标</div>
+    <div class="chips" style="padding:0;flex-wrap:wrap" id="cIcons">
+      ${['🌐','▦','✉️','💳','🖥','📦','🎮','🎵','🛒','🏦','📚','🧾','💬','☁️','🏠','🎬'].map(i=>
+        `<button class="chip" data-i="${i}" style="${cat&&cat.icon===i?'background:linear-gradient(135deg,#6A5BFF,#A26BFF);color:#fff':''}">${i}</button>`).join('')}
+    </div>
+    <div class="label">颜色</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap" id="cColors">
+      ${['#4C8DFF','#9B7BFF','#2BB6B6','#35C27A','#F5A244','#D64B7B','#B05A1E','#8E5AC8','#5A6B8C','#6B7A2F'].map(c=>
+        `<div data-c="${c}" style="width:30px;height:30px;border-radius:50%;background:${c};cursor:pointer;border:2px solid ${cat&&cat.color===c?'#fff':'transparent'}"></div>`).join('')}
+    </div>
+    ${isNew?'':`<button class="btn ghost" id="cDel" style="margin-top:18px;color:#FF9AA5">删除这个分类</button>`}
+    <button class="btn primary" id="cSave" style="margin-top:14px">保存</button>
+    <button class="btn ghost" id="cCancel" style="margin-top:10px">取消</button>
+  `);
+  let icon = cat?cat.icon:'🌐', color = cat?cat.color:'#4C8DFF';
+  document.getElementById('cIcons').onclick = e => {
+    const b = e.target.closest('[data-i]'); if(!b) return;
+    icon = b.dataset.i;
+    document.querySelectorAll('#cIcons [data-i]').forEach(x=>{
+      x.style.background = x===b ? 'linear-gradient(135deg,#6A5BFF,#A26BFF)' : '';
+      x.style.color = x===b ? '#fff' : '';
+    });
+  };
+  document.getElementById('cColors').onclick = e => {
+    const b = e.target.closest('[data-c]'); if(!b) return;
+    color = b.dataset.c;
+    document.querySelectorAll('#cColors [data-c]').forEach(x=> x.style.border = x===b ? '2px solid #fff':'2px solid transparent');
+  };
+  document.getElementById('cCancel').onclick = closeSheet;
+  document.getElementById('cSave').onclick = () => {
+    const name = document.getElementById('cName').value.trim();
+    if(!name){ toast('请输入分类名称'); return; }
+    if(cat){ cat.name = name; cat.icon = icon; cat.color = color; toast('已更新'); }
+    else { customCats.push({ id:'c'+Date.now(), name, icon, color }); toast('已添加分类'); }
+    closeSheet(); renderHome();
+  };
+  const del = document.getElementById('cDel');
+  if(del) del.onclick = () => {
+    if(!confirm(`删除分类「${cat.name}」？其中的记录会归到「其他」`)) return;
+    const idx = customCats.indexOf(cat);
+    if(idx>=0) customCats.splice(idx,1);
+    items.forEach(i=>{ if(i.cat===cat.id) i.cat='other'; });
+    closeSheet(); renderHome(); toast('已删除');
+  };
+}
+
+function sheetForgot(){
+  openSheet(`
+    <div class="grabber"></div>
+    <h3>忘记主密码</h3>
+    <div class="warn"><b>没有找回通道</b>主密码只在本机参与解密，服务器上没有任何数据，也没有客服能还原。</div>
+    <button class="btn ghost" id="fRestore" style="margin-top:14px">📥 用加密备份重建</button>
+    <button class="btn ghost" id="fHealth" style="margin-top:10px">🩺 检查本机数据</button>
+    <button class="btn ghost" id="fWipe" style="margin-top:10px;color:#FF9AA5">🗑 清空并重新开始</button>
+    <button class="btn primary" id="fBack" style="margin-top:14px">返回解锁</button>
+  `);
+  document.getElementById('fBack').onclick = closeSheet;
+  document.getElementById('fRestore').onclick = () => toast('真机上会让你选 .lpbk 文件并设新密码');
+  document.getElementById('fHealth').onclick = () => sheetHealth();
+  document.getElementById('fWipe').onclick = () => {
+    if(prompt('输入 RESET 确认清空：')!=='RESET'){ toast('未清空'); return; }
+    closeSheet(); items=[]; media=[]; show('home'); toast('已清空（演示）');
+  };
+}
+
+function sheetHealth(){
+  openSheet(`
+    <div class="grabber"></div>
+    <h3>数据自检</h3>
+    <div class="card" style="padding:14px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;
+         line-height:1.8;color:var(--text2);white-space:pre-wrap">格式版本：1
+KDF：PBKDF2-HMAC-SHA256，迭代 120000 轮
+salt：16 字节
+密文：60 字节（应为 60 = 12+32+16）
+数据段：12,842 字节
+手势：已设置
+系统验证：已注册
+记录：${items.length} 条，媒体：${media.length} 个
+
+结论：数据完好。如果输错密码，说明是密码字符串不同。</div>
+    <button class="btn primary" id="hClose" style="margin-top:14px">知道了</button>
+  `);
+  document.getElementById('hClose').onclick = closeSheet;
+}
+
+/* ============ 提示 ============ */
+let toastTimer;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove('show'), 2200);
+}
+function esc(s){ return String(s??'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+/* 启动 */
+renderHome();
+show('lock');
+</script>
+</body>
+</html>

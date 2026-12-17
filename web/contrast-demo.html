@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>私钥库 · 输入界面可读性（可交互）</title>
+<style>
+  :root{
+    --violet:#7C6CFF; --violet2:#9B8CFF;
+    --text:#F3F5FF;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;padding:0 16px 60px;background:#070911;color:var(--text);
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    display:flex;flex-direction:column;align-items:center;
+  }
+  header{position:sticky;top:0;z-index:10;width:100%;max-width:460px;padding:18px 0 12px;
+         background:linear-gradient(180deg,#070911 70%,rgba(7,9,17,0));}
+  h1{font-size:16px;margin:0 0 10px;text-align:center;font-weight:650}
+  .seg{display:flex;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+       border-radius:14px;padding:4px;gap:4px}
+  .seg button{flex:1;height:38px;border:0;border-radius:11px;font-size:14px;font-weight:600;
+              color:rgba(235,239,255,.6);background:transparent;cursor:pointer;transition:.2s}
+  .seg button.on{background:linear-gradient(135deg,#6A5BFF,#A26BFF);color:#fff;
+                 box-shadow:0 8px 20px -10px rgba(124,108,255,.9)}
+  .hint{font-size:12px;color:rgba(235,239,255,.6);text-align:center;margin:10px 0 0;line-height:1.6}
+
+  /* ---------- 手机 ---------- */
+  .phone{
+    width:390px;max-width:100%;height:760px;margin-top:8px;border-radius:34px;overflow:hidden;
+    position:relative;padding:14px 16px;display:flex;flex-direction:column;
+    border:1px solid rgba(255,255,255,.08);
+    background:
+      radial-gradient(120% 80% at 12% 0%,rgba(124,108,255,.42),transparent 60%),
+      radial-gradient(90% 70% at 92% 12%,rgba(63,217,245,.2),transparent 55%),
+      radial-gradient(120% 80% at 40% 105%,rgba(255,122,182,.16),transparent 60%),
+      linear-gradient(180deg,#0B0E1A,#080A13);
+    transition:background .3s;
+  }
+  .statusbar{display:flex;justify-content:space-between;font-size:12px;padding:2px 4px 8px}
+  .navbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .navbtn{border:0;cursor:pointer;font-size:15px;background:transparent;color:var(--violet2);font-weight:600;padding:6px 4px}
+  .title{font-size:16px;font-weight:650}
+
+  .section-label{font-size:11px;font-weight:700;letter-spacing:.1em;margin:14px 2px 8px}
+  .card{border-radius:16px;padding:14px;margin-bottom:2px}
+
+  .field{
+    width:100%;height:46px;border-radius:12px;padding:0 13px;margin-bottom:10px;
+    font-size:14.5px;color:var(--text);outline:none;
+    transition:background .25s,border-color .25s,box-shadow .25s;
+  }
+  .field::placeholder{transition:color .25s}
+  .row{display:flex;align-items:center;gap:8px}
+  .row .field{margin-bottom:0}
+  .eye{width:44px;height:44px;border-radius:12px;border:1px solid;display:grid;place-items:center;
+       flex:none;font-size:16px;cursor:pointer;transition:.25s}
+
+  .iconwrap{display:flex;gap:12px;align-items:flex-start}
+  .appicon{width:54px;height:54px;border-radius:16px;flex:none;display:grid;place-items:center;
+           font-size:24px;transition:.25s}
+  .upload{display:inline-block;margin-top:8px;border-radius:999px;cursor:pointer;
+          background:rgba(124,108,255,.24);color:var(--violet2);transition:.25s}
+  .sub{font-size:11.5px;margin-top:10px;transition:color .25s}
+
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{padding:7px 14px;border-radius:999px;font-size:13px;cursor:pointer;transition:.2s}
+  .chip.on{background:linear-gradient(135deg,#6A5BFF,#A26BFF,#FF7AB6);color:#fff;
+           border-color:transparent;font-weight:600}
+
+  /* ===== 修改前 ===== */
+  .phone.before .section-label{color:rgba(235,239,255,.42);font-size:11px}
+  .phone.before .card{background:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.028));
+                      border:1px solid rgba(255,255,255,.09)}
+  .phone.before .field{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09)}
+  .phone.before .field::placeholder{color:rgba(235,239,255,.42)}
+  .phone.before .field:focus{border-color:rgba(255,255,255,.09);box-shadow:none}
+  .phone.before .eye{border-color:rgba(255,255,255,.09);background:rgba(255,255,255,.055);color:rgba(235,239,255,.5)}
+  .phone.before .appicon{background:linear-gradient(152deg,rgba(51,120,245,.26),rgba(51,120,245,.07));
+                         border:1px solid rgba(51,120,245,.22);color:#4C8DFF}
+  .phone.before .upload{font-size:10.5px;padding:3px 8px;background:rgba(124,108,255,.14)}
+  .phone.before .sub{color:rgba(235,239,255,.42)}
+  .phone.before .chip{color:rgba(235,239,255,.68);background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09)}
+  .phone.before .navbtn{
+    background:rgba(255,255,255,.92);color:rgba(255,255,255,.96);
+    border-radius:999px;padding:6px 20px;
+  }
+
+  /* ===== 修改后 ===== */
+  .phone.after .section-label{color:rgba(235,239,255,.58);font-size:11.5px}
+  .phone.after .card{background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.05));
+                     border:1px solid rgba(255,255,255,.16)}
+  .phone.after .field{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16)}
+  .phone.after .field::placeholder{color:rgba(214,218,240,.62)}
+  .phone.after .field:focus{border-color:rgba(124,108,255,.65);box-shadow:0 0 0 3px rgba(124,108,255,.18)}
+  .phone.after .eye{border-color:rgba(124,108,255,.35);background:rgba(124,108,255,.18);color:var(--violet2)}
+  .phone.after .appicon{background:linear-gradient(152deg,rgba(51,120,245,.3),rgba(51,120,245,.1));
+                        border:1px solid rgba(51,120,245,.3);color:#6AA5FF}
+  .phone.after .upload{font-size:11.5px;font-weight:600;padding:4px 10px;background:rgba(124,108,255,.24)}
+  .phone.after .sub{color:rgba(235,239,255,.58)}
+  .phone.after .chip{color:rgba(235,239,255,.72);background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16)}
+  .phone.after .navbtn{background:transparent;color:var(--violet2);padding:6px 4px}
+
+  /* ---------- 说明 ---------- */
+  .legend{max-width:760px;margin:28px auto 0;font-size:13px;line-height:1.85;
+          color:rgba(235,239,255,.72)}
+  .legend h3{font-size:14px;color:var(--text);margin:0 0 8px}
+  .legend table{width:100%;border-collapse:collapse}
+  .legend td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:top}
+  .legend td:first-child{white-space:nowrap;color:var(--text)}
+  code{background:rgba(124,108,255,.16);color:#C9C2FF;padding:1px 6px;border-radius:6px;font-size:12px}
+  .tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11px;font-weight:700}
+  .tag.b{background:rgba(255,107,122,.18);color:#FF9AA5}
+  .tag.a{background:rgba(62,230,168,.16);color:#3EE6A8}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>输入界面可读性 · 可交互</h1>
+  <div class="seg">
+    <button id="btnBefore" class="on">修改前（现在）</button>
+    <button id="btnAfter">修改后（建议）</button>
+  </div>
+  <p class="hint">在这一页里直接打字、点输入框、切换上面的按钮对比。<br>输入的文字会保留，方便你来回切换看效果。</p>
+</header>
+
+<div class="phone before" id="phone">
+  <div class="statusbar"><span>03:48</span><span>▲ 5G ▮31</span></div>
+
+  <div class="navbar">
+    <button class="navbtn">取消</button>
+    <div class="title">新增账号</div>
+    <button class="navbtn">保存</button>
+  </div>
+
+  <div class="section-label">基本信息</div>
+  <div class="card">
+    <div class="iconwrap">
+      <div class="appicon">🌐</div>
+      <div style="flex:1">
+        <input class="field" id="f1" placeholder="名称，例如：淘宝">
+        <div class="upload">上传</div>
+        <div class="sub">填写网址后自动识别图标，或手动上传</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">账号与密码</div>
+  <div class="card">
+    <input class="field" id="f2" placeholder="账号 / 用户名 / 邮箱">
+    <div class="row">
+      <input class="field" id="f3" type="password" placeholder="密码">
+      <div class="eye" id="eye">👁</div>
+    </div>
+    <input class="field" id="f4" placeholder="网址（可选，用来自动识别图标）" style="margin-top:10px">
+  </div>
+
+  <div class="section-label">分类</div>
+  <div class="chips">
+    <div class="chip on">网站</div><div class="chip">软件</div><div class="chip">邮箱</div>
+    <div class="chip">金融</div><div class="chip">服务器</div>
+  </div>
+
+  <div class="section-label">标签</div>
+  <div class="card">
+    <div class="sub" style="margin-top:0">还没有标签，输入后可在所有记录里复用</div>
+    <div class="row" style="margin-top:10px">
+      <input class="field" id="f5" placeholder="输入新标签">
+      <div class="eye" style="width:58px">添加</div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <h3>这个演示里改了什么</h3>
+  <table>
+    <tr><td><span class="tag b">BUG</span> 取消 / 保存</td>
+        <td>修改前：系统把按钮渲染成半透明白胶囊，又把文字设为接近白色 → 白字压白底，看不见。<br>
+            修改后：纯文字 + <code>#9B8CFF</code> 紫，去掉胶囊。</td></tr>
+    <tr><td><span class="tag a">对比度</span> 占位文字</td>
+        <td>42% → 62% 不透明度；输入框底色 5.5% → 9%，两者拉开差距。</td></tr>
+    <tr><td><span class="tag a">边界</span> 输入框</td>
+        <td>边框 9% → 16% 白；点进去时出现紫色光环（切到「修改后」点一下输入框试试）。</td></tr>
+    <tr><td><span class="tag a">层次</span> 卡片</td>
+        <td>卡片底 8.5% → 12% 渐变，和背景分开，不再糊成一片。</td></tr>
+    <tr><td><span class="tag a">字号</span> 区块标题</td>
+        <td>「基本信息 / 账号与密码」：42% → 58%，11 → 11.5。</td></tr>
+    <tr><td><span class="tag a">按钮</span> 上传</td>
+        <td>10.5px/14% → 11.5px/24%，文案改成「上传图标」。</td></tr>
+  </table>
+  <p style="margin-top:16px">这些改动已经在代码里生效（<code>Theme.swift</code> + <code>ItemEditorView.swift</code> 等 5 个文件），重新构建安装后手机上就是这个效果。</p>
+</div>
+
+<script>
+  const phone = document.getElementById('phone');
+  const btnBefore = document.getElementById('btnBefore');
+  const btnAfter = document.getElementById('btnAfter');
+
+  function setMode(mode){
+    phone.classList.toggle('before', mode === 'before');
+    phone.classList.toggle('after', mode === 'after');
+    btnBefore.classList.toggle('on', mode === 'before');
+    btnAfter.classList.toggle('on', mode === 'after');
+    const upload = document.querySelector('.upload');
+    upload.textContent = mode === 'after' ? '上传图标' : '上传';
+    const eye = document.getElementById('eye');
+    eye.textContent = document.getElementById('f3').type === 'password' ? '👁' : '🙈';
+  }
+  btnBefore.onclick = () => setMode('before');
+  btnAfter.onclick = () => setMode('after');
+
+  // 眼睛切换（演示输入框也能用）
+  document.getElementById('eye').onclick = () => {
+    const f = document.getElementById('f3');
+    f.type = f.type === 'password' ? 'text' : 'password';
+    document.getElementById('eye').textContent = f.type === 'password' ? '👁' : '🙈';
+  };
+
+  // 分类胶囊可点
+  document.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+    document.querySelectorAll('.chip').forEach(x => x.classList.remove('on'));
+    c.classList.add('on');
+  });
+
+  setMode('before');
+</script>
+</body>
+</html>

@@ -32,7 +32,7 @@ struct VaultItemDetailView: View {
                 .onAppear { dismiss() }
             }
         }
-        .navigationTitle(item?.title ?? "详情")
+        .navigationTitle("详情")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -68,15 +68,49 @@ struct VaultItemDetailView: View {
     }
 
     private func content(_ item: VaultItem) -> some View {
-        ZenScroll {
-            VStack(spacing: 12) {
-                hero(item)
+        let category = session.category(item.categoryID)
+        let brand = BrandLibrary.info(for: item, category: category)
 
-                GlassCard(cornerRadius: 18, padding: 0) {
-                    VStack(spacing: 0) {
+        return ZenScroll {
+            VStack(alignment: .leading, spacing: 12) {
+                // 头部：图标 + 名称 + 网址 + 标签
+                HStack(alignment: .center, spacing: 14) {
+                    BrandAvatarView(item: item, size: 62, brand: brand, allowRemoteIcon: settings.loadFavicons)
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(item.title)
+                            .font(Theme.display(22))
+                            .foregroundStyle(Theme.titleGradient)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+
+                        if !item.url.isEmpty {
+                            Text(item.url)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(Theme.brass)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+
+                        HStack(spacing: 6) {
+                            if item.isPinned {
+                                tagPill("置顶", highlighted: true)
+                            }
+                            tagPill(category.name, highlighted: false)
+                            ForEach(item.tags.prefix(3), id: \.self) { tag in
+                                tagPill("#\(tag)", highlighted: false)
+                            }
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, 4)
+
+                // 键值卡片：字段名在上、值在下
+                GlassCard(cornerRadius: 16, padding: 0) {
+                    VStack(alignment: .leading, spacing: 0) {
                         row(
-                            symbol: "person.fill",
-                            label: "账号",
+                            label: "账号 / 用户名 / 邮箱",
                             value: item.username.isEmpty ? "未填写" : item.username,
                             mono: false
                         ) {
@@ -85,157 +119,108 @@ struct VaultItemDetailView: View {
                             } label: {
                                 Image(systemName: "doc.on.doc")
                             }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(Theme.violet2)
+                            .buttonStyle(MiniIconButtonStyle())
                             .disabled(item.username.isEmpty)
+                            .accessibilityLabel("复制账号")
                         }
 
-                        Divider().overlay(Theme.stroke)
+                        Divider().overlay(Theme.stroke).padding(.horizontal, 14)
 
                         row(
-                            symbol: "key.fill",
                             label: "密码",
                             value: revealed ? item.password : String(repeating: "•", count: max(8, item.password.count)),
                             mono: true
                         ) {
-                            HStack(spacing: 16) {
+                            HStack(spacing: 6) {
                                 Button {
                                     withAnimation(.easeOut(duration: 0.15)) { revealed.toggle() }
                                 } label: {
                                     Image(systemName: revealed ? "eye.slash" : "eye")
                                 }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Theme.violet2)
+                                .buttonStyle(MiniIconButtonStyle(active: revealed))
+                                .accessibilityLabel(revealed ? "隐藏密码" : "显示密码")
 
                                 Button {
                                     session.copyPassword(of: item)
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 } label: {
                                     Image(systemName: "doc.on.doc")
                                 }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Theme.violet2)
+                                .buttonStyle(MiniIconButtonStyle())
+                                .accessibilityLabel("复制密码")
                             }
                             .disabled(item.password.isEmpty)
                         }
-                    }
-                }
 
-                if !item.url.isEmpty || !item.notes.isEmpty || !item.tags.isEmpty {
-                    GlassCard(cornerRadius: 18) {
-                        VStack(alignment: .leading, spacing: 14) {
-                            if !item.url.isEmpty {
-                                labeled("网址") {
-                                    Text(item.url)
-                                        .font(.system(size: 12.5))
-                                        .foregroundStyle(Theme.violet2)
-                                        .textSelection(.enabled)
-                                        .lineLimit(2)
-                                }
+                        if !item.notes.isEmpty {
+                            Divider().overlay(Theme.stroke).padding(.horizontal, 14)
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("备注")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Theme.text3)
+                                Text(item.notes)
+                                    .font(.system(size: 13.5))
+                                    .foregroundStyle(Theme.text)
+                                    .textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            if !item.tags.isEmpty {
-                                labeled("标签") {
-                                    HStack(spacing: 6) {
-                                        ForEach(item.tags, id: \.self) { tag in
-                                            Text("#\(tag)")
-                                                .font(.system(size: 11.5))
-                                                .foregroundStyle(Theme.violet2)
-                                                .padding(.horizontal, 10)
-                                                .padding(.vertical, 3)
-                                                .background(
-                                                    Capsule().fill(Theme.violet.opacity(0.14))
-                                                )
-                                        }
-                                    }
-                                }
-                            }
-                            if !item.notes.isEmpty {
-                                labeled("备注") {
-                                    Text(item.notes)
-                                        .font(.system(size: 12.5))
-                                        .foregroundStyle(Theme.text2)
-                                        .textSelection(.enabled)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
                         }
                     }
                 }
 
-                GlassCard(cornerRadius: 18) {
+                GlassCard(cornerRadius: 16, padding: 12) {
                     VStack(spacing: 8) {
                         metaLine("创建时间", item.createdAt.formatted(date: .abbreviated, time: .shortened))
                         metaLine("最近修改", item.updatedAt.formatted(date: .abbreviated, time: .shortened))
                     }
+                    .padding(.horizontal, 2)
                 }
-
-                Button {
-                    showDeleteConfirm = true
-                } label: {
-                    Label("删除这条记录", systemImage: "trash")
-                }
-                .buttonStyle(GlassButtonStyle())
-                .foregroundStyle(Color(hex: "#FF9AA5")!)
 
                 Text("本机加密存储 · AES-256-GCM")
-                    .font(.system(size: 10.5))
+                    .font(.system(size: 11.5))
                     .foregroundStyle(Theme.text3)
-                    .padding(.top, 4)
+                    .tracking(0.3)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 6)
+                    .padding(.bottom, 2)
             }
         }
     }
 
-    private func hero(_ item: VaultItem) -> some View {
-        let category = session.category(item.categoryID)
-        let brand = BrandLibrary.info(for: item, category: category)
-
-        return VStack(spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(brand.color.opacity(0.35))
-                    .frame(width: 150, height: 150)
-                    .blur(radius: 42)
-
-                BrandAvatarView(item: item, size: 76, brand: brand, allowRemoteIcon: settings.loadFavicons)
-            }
-            .frame(height: 150)
-
-            Text(item.title)
-                .font(.system(size: 23, weight: .bold))
-                .foregroundStyle(Theme.titleGradient)
-
-            HStack(spacing: 7) {
-                Text(category.name)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.violet2)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Theme.violet.opacity(0.14)))
-            }
-        }
-        .padding(.top, 4)
+    private func tagPill(_ text: String, highlighted: Bool) -> some View {
+        Text(text)
+            .font(.system(size: 11, weight: highlighted ? .semibold : .regular))
+            .foregroundStyle(highlighted ? Theme.brass : Theme.text2)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(highlighted ? Theme.brassSoft : Color.clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(highlighted ? Theme.brass.opacity(0.45) : Theme.strokeStrong, lineWidth: 1)
+            )
     }
 
     private func row<Actions: View>(
-        symbol: String,
         label: String,
         value: String,
         mono: Bool,
         @ViewBuilder actions: () -> Actions
     ) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Theme.violet2)
-                .frame(width: 24)
-
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(label)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 11))
                     .foregroundStyle(Theme.text3)
                 Text(value)
-                    .font(.system(size: 15, design: mono ? .monospaced : .default))
+                    .font(mono ? Theme.mono(13.5) : .system(size: 14.5))
                     .foregroundStyle(Theme.text)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
             }
@@ -243,19 +228,9 @@ struct VaultItemDetailView: View {
             Spacer(minLength: 6)
 
             actions()
-                .font(.system(size: 15, weight: .medium))
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 13)
-    }
-
-    private func labeled<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(Theme.text3)
-            content()
-        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
     }
 
     private func metaLine(_ title: String, _ value: String) -> some View {
@@ -265,9 +240,31 @@ struct VaultItemDetailView: View {
                 .foregroundStyle(Theme.text3)
             Spacer()
             Text(value)
-                .font(.system(size: 11.5))
-                .foregroundStyle(Theme.text3)
+                .font(Theme.mono(11.5))
+                .foregroundStyle(Theme.text2)
         }
+    }
+}
+
+// MARK: - 小图标按钮
+
+struct MiniIconButtonStyle: ButtonStyle {
+    var active: Bool = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14.5, weight: .medium))
+            .foregroundStyle(active ? Theme.inkOnBrass : Theme.text)
+            .frame(width: 34, height: 34)
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(active ? AnyShapeStyle(Theme.brass) : AnyShapeStyle(Theme.surface))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(active ? Color.clear : Theme.strokeStrong, lineWidth: 1)
+            )
+            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
 

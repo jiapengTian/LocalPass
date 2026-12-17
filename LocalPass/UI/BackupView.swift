@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 // MARK: - 加密备份
@@ -17,6 +18,8 @@ struct BackupView: View {
     @State private var importPassword = ""
     @State private var importing = false
     @State private var errorText: String?
+    @State private var showSendPrompt = false
+    @State private var showShareSheet = false
 
     private var canExport: Bool {
         exportPassword.count >= VaultPolicy.minimumPasswordLength
@@ -32,11 +35,17 @@ struct BackupView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         section("导出备份")
                         GlassCard(cornerRadius: 16) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                SecureField("备份密码", text: $exportPassword)
-                                    .modifier(DarkFieldStyle())
-                                SecureField("再次输入", text: $exportConfirm)
-                                    .modifier(DarkFieldStyle())
+                            VStack(alignment: .leading, spacing: 12) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    FieldLabel("备份密码", hint: "独立于主密码")
+                                    SecureField("", text: $exportPassword, prompt: Text("至少 \(VaultPolicy.minimumPasswordLength) 位").foregroundColor(Theme.placeholder))
+                                        .modifier(DarkFieldStyle())
+                                }
+                                VStack(alignment: .leading, spacing: 6) {
+                                    FieldLabel("再次输入")
+                                    SecureField("", text: $exportConfirm, prompt: Text("再输入一次").foregroundColor(Theme.placeholder))
+                                        .modifier(DarkFieldStyle())
+                                }
                                 if !exportPassword.isEmpty {
                                     StrengthBar(password: exportPassword)
                                 }
@@ -45,21 +54,31 @@ struct BackupView: View {
                                     Task { await runExport() }
                                 } label: {
                                     if exporting {
-                                        ProgressView().tint(.white)
+                                        ProgressView().tint(Theme.inkOnBrass)
                                     } else {
-                                        Label("生成加密备份", systemImage: "square.and.arrow.up")
+                                        Label("生成加密备份", systemImage: "lock.doc")
                                     }
                                 }
                                 .buttonStyle(PrimaryButtonStyle(enabled: canExport))
                                 .disabled(!canExport)
-                                .padding(.top, 4)
+                                .padding(.top, 2)
 
                                 if let exportedURL {
                                     ShareLink(item: exportedURL) {
                                         Label("分享备份文件", systemImage: "paperplane")
-                                            .font(.system(size: 14, weight: .semibold))
-                                            .foregroundStyle(Theme.violet2)
+                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .foregroundStyle(Theme.brass)
+                                            .frame(maxWidth: .infinity)
+                                            .frame(height: 40)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                    .strokeBorder(Theme.brass.opacity(0.5), lineWidth: 1)
+                                            )
                                     }
+                                }
+
+                                if exportedURL != nil, let check = session.lastBackupCheck {
+                                    verifyCard(check)
                                 }
                             }
                         }
@@ -77,11 +96,11 @@ struct BackupView: View {
                                 HStack(spacing: 12) {
                                     Image(systemName: "arrow.down.doc")
                                         .font(.system(size: 15, weight: .semibold))
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(Theme.teal)
                                         .frame(width: 34, height: 34)
                                         .background(
-                                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                                .fill(Theme.violet.opacity(0.85))
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .fill(Theme.teal.opacity(0.16))
                                         )
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("选择备份文件并恢复")
@@ -105,7 +124,7 @@ struct BackupView: View {
                         if let errorText {
                             Text(errorText)
                                 .font(.system(size: 12.5))
-                                .foregroundStyle(Color(hex: "#FF9AA5")!)
+                                .foregroundStyle(Theme.danger)
                                 .padding(.top, 12)
                         }
                     }
@@ -139,13 +158,69 @@ struct BackupView: View {
             } message: {
                 Text("请输入创建这份备份时设置的密码。")
             }
+            .alert("备份已校验通过，发送到微信？", isPresented: $showSendPrompt) {
+                Button("发送到微信") { showShareSheet = true }
+                Button("稍后再说", role: .cancel) {}
+            } message: {
+                Text("点「发送到微信」后，在系统分享面板里选微信，可发给「文件传输助手」保存。文件是加密的，没有备份密码打不开。")
+            }
+            .sheet(isPresented: $showShareSheet) {
+                if let exportedURL {
+                    ActivityView(items: [exportedURL])
+                        .ignoresSafeArea()
+                }
+            }
+        }
+    }
+
+    private func verifyCard(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 7) {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.brass)
+                Text("已校验通过")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.brass)
+            }
+            Text(text)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.text.opacity(0.92))
+                .fixedSize(horizontal: false, vertical: true)
+            Text("未通过时会自动删除该文件并提示重新导出，不会留下无法恢复的坏备份。")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.text2)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(Theme.brass.opacity(0.28)).frame(height: 1).offset(y: -4)
+                }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(
+                    LinearGradient(colors: [Theme.brass.opacity(0.13), Theme.brass.opacity(0.035)], startPoint: .top, endPoint: .bottom)
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.brass.opacity(0.38), lineWidth: 1)
+        )
+        .overlay(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                .fill(Theme.brass)
+                .frame(width: 3)
+                .padding(.vertical, 3)
         }
     }
 
     private func section(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 11, weight: .bold))
-            .tracking(1.1)
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(1.2)
             .foregroundStyle(Theme.text3)
             .padding(.top, 16)
             .padding(.bottom, 8)
@@ -162,6 +237,7 @@ struct BackupView: View {
             exportedURL = url
             exportPassword = ""
             exportConfirm = ""
+            showSendPrompt = true
         } else {
             errorText = "导出失败，请重试。"
         }
@@ -195,4 +271,16 @@ struct BackupView: View {
         importPassword = ""
         if ok { dismiss() }
     }
+}
+
+// MARK: - 系统分享面板（微信等第三方 App 会出现在其中）
+
+private struct ActivityView: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }

@@ -30,6 +30,9 @@ struct RootView: View {
                 .zIndex(5)
         }
         .environmentObject(settings)
+        // 整个 App 固定深色：否则手机处于浅色模式时，导航标题、工具栏按钮、
+        // 输入框占位符、开关等系统控件会按浅色配色渲染，压在深色背景上看不清。
+        .preferredColorScheme(.dark)
         .task {
             await session.bootstrap()
             autoLockTick()
@@ -96,17 +99,25 @@ struct PrivacyCoverView: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(hex: "#12162B")!, Color(hex: "#080A14")!],
+                colors: [Color(hex: "#0C171A")!, Color(hex: "#060B0D")!],
                 startPoint: .top,
                 endPoint: .bottom
             )
             VStack(spacing: 14) {
                 Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 44, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.95))
+                    .font(.system(size: 40, weight: .semibold))
+                    .foregroundStyle(Theme.brass)
+                    .frame(width: 86, height: 86)
+                    .background(
+                        Circle().fill(Theme.brassSoft)
+                    )
+                    .overlay(
+                        Circle().strokeBorder(Theme.brass.opacity(0.4), lineWidth: 1)
+                    )
                 Text("私钥库")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(Theme.display(21, weight: .bold))
+                    .foregroundStyle(Theme.text)
+                    .tracking(1.5)
                 Text("内容已隐藏")
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.text3)

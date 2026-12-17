@@ -25,41 +25,49 @@ extension Color {
     }
 }
 
-// MARK: - 设计系统
+// MARK: - 设计系统（铸铁与黄铜保险柜）
 
 enum Theme {
-    // 底色
-    static let ink0 = Color(hex: "#070911")!
-    static let ink1 = Color(hex: "#0B0E1A")!
-    static let ink2 = Color(hex: "#101426")!
+    // 底色：近黑墨绿
+    static let ink0 = Color(hex: "#06090B")!
+    static let ink1 = Color(hex: "#0B1518")!
+    static let ink2 = Color(hex: "#101C20")!
+    static let inkOnBrass = Color(hex: "#161006")!
 
-    // 玻璃
-    static let surface = Color.white.opacity(0.09)
-    static let surface2 = Color.white.opacity(0.13)
-    static let surface3 = Color.white.opacity(0.17)
-    static let stroke = Color.white.opacity(0.16)
-    static let strokeStrong = Color.white.opacity(0.26)
+    // 面板
+    static let surface = Color.white.opacity(0.045)
+    static let surface2 = Color.white.opacity(0.075)
+    static let surface3 = Color.white.opacity(0.11)
+    static let stroke = Color(hex: "#F4EFE6")!.opacity(0.10)
+    static let strokeStrong = Color(hex: "#F4EFE6")!.opacity(0.19)
 
-    // 文字
-    static let text = Color(hex: "#F3F5FF")!
-    static let text2 = Color(hex: "#BABFC8")!.opacity(0.72)
-    static let text3 = Color(hex: "#BABFC8")!.opacity(0.58)
-    /// 输入框占位文字专用（比 text3 再亮一点，保证在 9% 白底上也清楚）
-    static let placeholder = Color(hex: "#D6DAF0")!.opacity(0.62)
+    // 文字：暖象牙 + 青灰
+    static let text = Color(hex: "#F4EFE6")!
+    static let text2 = Color(hex: "#9BA8A6")!
+    static let text3 = Color(hex: "#74837F")!
+    /// 输入框占位文字（保证在深色输入框上清楚可读）
+    static let placeholder = Color(hex: "#93A3A1")!
+    static let fieldBackground = Color(hex: "#040A0B")!.opacity(0.55)
 
-    // 品牌
-    static let violet = Color(hex: "#7C6CFF")!
-    static let violet2 = Color(hex: "#9B8CFF")!
-    static let cyan = Color(hex: "#3FD9F5")!
-    static let mint = Color(hex: "#3EE6A8")!
-    static let pink = Color(hex: "#FF7AB6")!
-    static let amber = Color(hex: "#FFC061")!
-    static let danger = Color(hex: "#FF6B7A")!
-    static let amberText = Color(hex: "#FFD79A")!
+    // 品牌：单一强调色黄铜
+    static let brass = Color(hex: "#D8A657")!
+    static let brassBright = Color(hex: "#E7C27F")!
+    static let brassSoft = Color(hex: "#D8A657")!.opacity(0.16)
+    static let teal = Color(hex: "#58A8A0")!
+
+    // 兼容旧命名（含义已映射到新色板）
+    static let violet = Color(hex: "#D8A657")!
+    static let violet2 = Color(hex: "#E7C27F")!
+    static let cyan = Color(hex: "#58A8A0")!
+    static let mint = Color(hex: "#6FCF97")!
+    static let pink = Color(hex: "#E0705F")!
+    static let amber = Color(hex: "#D8A657")!
+    static let amberText = Color(hex: "#EBC98C")!
+    static let danger = Color(hex: "#E0705F")!
 
     static var brandGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(hex: "#6A5BFF")!, Color(hex: "#A26BFF")!, Color(hex: "#FF7AB6")!],
+            colors: [Color(hex: "#D8A657")!, Color(hex: "#E7C27F")!],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -67,50 +75,76 @@ enum Theme {
 
     static var cardGradient: LinearGradient {
         LinearGradient(
-            colors: [Color.white.opacity(0.12), Color.white.opacity(0.05)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-
-    static var titleGradient: LinearGradient {
-        LinearGradient(
-            colors: [Color.white, Color.white.opacity(0.66)],
+            colors: [Color.white.opacity(0.055), Color.white.opacity(0.02)],
             startPoint: .top,
             endPoint: .bottom
         )
     }
 
+    static var titleGradient: LinearGradient {
+        LinearGradient(
+            colors: [Color(hex: "#F4EFE6")!, Color(hex: "#F4EFE6")!.opacity(0.86)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    /// 标题宋体（设备没有宋体时回退系统字体），只用于大标题与品牌名。
+    static func display(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
+        let name: String
+        switch weight {
+        case .black, .heavy: name = "STSongti-SC-Black"
+        case .bold: name = "STSongti-SC-Bold"
+        default: name = "STSongti-SC-Regular"
+        }
+        if UIFont(name: name, size: size) != nil {
+            return .custom(name, size: size)
+        }
+        return .system(size: size, weight: weight, design: .serif)
+    }
+
+    /// 等宽字体（密码、盐值、字节数）。
+    static func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight, design: .monospaced)
+    }
+
     static func aurora(_ size: CGSize) -> some View {
         ZStack {
-            LinearGradient(colors: [ink1, ink0], startPoint: .top, endPoint: .bottom)
+            LinearGradient(
+                colors: [Color(hex: "#0C171A")!, Color(hex: "#081012")!, Color(hex: "#060B0D")!],
+                startPoint: .top,
+                endPoint: .bottom
+            )
             RadialGradient(
-                colors: [Theme.violet.opacity(0.42), .clear],
-                center: UnitPoint(x: 0.15, y: 0.05),
+                colors: [Theme.brass.opacity(0.13), .clear],
+                center: UnitPoint(x: 0.12, y: 0.02),
                 startRadius: 8,
-                endRadius: max(size.width, size.height) * 0.75
+                endRadius: max(size.width, size.height) * 0.62
             )
             RadialGradient(
-                colors: [Theme.cyan.opacity(0.22), .clear],
-                center: UnitPoint(x: 0.92, y: 0.12),
+                colors: [Theme.teal.opacity(0.20), .clear],
+                center: UnitPoint(x: 0.94, y: 0.16),
                 startRadius: 4,
-                endRadius: max(size.width, size.height) * 0.55
+                endRadius: max(size.width, size.height) * 0.6
             )
-            RadialGradient(
-                colors: [Theme.pink.opacity(0.18), .clear],
-                center: UnitPoint(x: 0.35, y: 1.02),
-                startRadius: 4,
-                endRadius: max(size.width, size.height) * 0.65
-            )
+            // 保险柜刻线底纹
+            VStack(spacing: 27) {
+                ForEach(0..<40, id: \.self) { _ in
+                    Rectangle()
+                        .fill(Color(hex: "#F4EFE6")!.opacity(0.022))
+                        .frame(height: 1)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .ignoresSafeArea()
     }
 }
 
-// MARK: - 玻璃卡片
+// MARK: - 卡片
 
 struct GlassCard<Content: View>: View {
-    var cornerRadius: CGFloat = 18
+    var cornerRadius: CGFloat = 16
     var padding: CGFloat = 14
     @ViewBuilder var content: Content
 
@@ -125,7 +159,7 @@ struct GlassCard<Content: View>: View {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(Theme.stroke, lineWidth: 1)
             )
-            .shadow(color: .black.opacity(0.35), radius: 18, x: 0, y: 10)
+            .shadow(color: .black.opacity(0.35), radius: 14, x: 0, y: 8)
     }
 }
 
@@ -144,20 +178,17 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(.white)
+            .font(.system(size: 15, weight: .bold))
+            .tracking(0.4)
+            .foregroundStyle(Theme.inkOnBrass)
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .frame(height: 48)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(Theme.brandGradient)
-                    .opacity(enabled ? (configuration.isPressed ? 0.82 : 1) : 0.4)
+                    .opacity(enabled ? (configuration.isPressed ? 0.86 : 1) : 0.4)
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.2), lineWidth: 1)
-            )
-            .shadow(color: Theme.violet.opacity(enabled ? 0.5 : 0), radius: 18, x: 0, y: 10)
+            .shadow(color: Theme.brass.opacity(enabled ? 0.28 : 0), radius: 14, x: 0, y: 7)
             .scaleEffect(configuration.isPressed ? 0.975 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
@@ -166,17 +197,17 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct GlassButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .semibold))
+            .font(.system(size: 14.5, weight: .semibold))
             .foregroundStyle(Theme.text)
             .frame(maxWidth: .infinity)
-            .frame(height: 50)
+            .frame(height: 48)
             .background(
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(Theme.surface2)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .strokeBorder(Theme.stroke, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Theme.strokeStrong, lineWidth: 1)
             )
             .opacity(configuration.isPressed ? 0.75 : 1)
     }
@@ -187,13 +218,13 @@ struct SolidWhiteButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(Color(hex: "#3D2FB8")!)
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(Theme.inkOnBrass)
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .frame(height: 48)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.white.opacity(enabled ? 1 : 0.5))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Theme.brass.opacity(enabled ? 1 : 0.45))
             )
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
@@ -206,16 +237,16 @@ struct IconButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: size * 0.45, weight: .medium))
-            .foregroundStyle(accent ? Color.white : Theme.text)
+            .font(.system(size: size * 0.42, weight: .semibold))
+            .foregroundStyle(accent ? Theme.inkOnBrass : Theme.text)
             .frame(width: size, height: size)
             .background(
-                RoundedRectangle(cornerRadius: size * 0.36, style: .continuous)
+                RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
                     .fill(accent ? AnyShapeStyle(Theme.brandGradient) : AnyShapeStyle(Theme.surface))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: size * 0.36, style: .continuous)
-                    .strokeBorder(accent ? Color.clear : Theme.stroke, lineWidth: 1)
+                RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                    .strokeBorder(accent ? Color.clear : Theme.strokeStrong, lineWidth: 1)
             )
             .scaleEffect(configuration.isPressed ? 0.93 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
@@ -229,17 +260,17 @@ struct PillStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13.5, weight: selected ? .semibold : .medium))
-            .foregroundStyle(selected ? Color.white : Theme.text2)
-            .padding(.horizontal, 15)
-            .frame(height: 34)
+            .font(.system(size: 12.5, weight: selected ? .semibold : .medium))
+            .foregroundStyle(selected ? Theme.brass : Theme.text2)
+            .padding(.horizontal, 14)
+            .frame(height: 32)
             .background(
                 Capsule(style: .continuous)
-                    .fill(selected ? AnyShapeStyle(Theme.brandGradient) : AnyShapeStyle(Theme.surface))
+                    .fill(selected ? AnyShapeStyle(Theme.brassSoft) : AnyShapeStyle(Color.clear))
             )
             .overlay(
                 Capsule(style: .continuous)
-                    .strokeBorder(selected ? Color.clear : Theme.stroke, lineWidth: 1)
+                    .strokeBorder(selected ? Theme.brass.opacity(0.55) : Theme.strokeStrong, lineWidth: 1)
             )
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
@@ -248,13 +279,13 @@ struct PillStyle: ButtonStyle {
 struct DashedPillStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13.5, weight: .medium))
-            .foregroundStyle(Theme.violet2)
-            .padding(.horizontal, 14)
-            .frame(height: 34)
+            .font(.system(size: 12.5, weight: .semibold))
+            .foregroundStyle(Theme.brass)
+            .padding(.horizontal, 13)
+            .frame(height: 32)
             .background(
                 Capsule(style: .continuous)
-                    .strokeBorder(Theme.violet.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    .strokeBorder(Theme.brass.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             )
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
@@ -277,7 +308,7 @@ struct CategoryBadge: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                    .strokeBorder(category.color.opacity(0.24), lineWidth: 1)
+                    .strokeBorder(category.color.opacity(0.26), lineWidth: 1)
             )
     }
 }
@@ -291,32 +322,163 @@ struct StatPill: View {
         HStack(spacing: 8) {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.brass)
                 .frame(width: 26, height: 26)
                 .background(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(Color.white.opacity(0.12))
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Theme.brassSoft)
                 )
             VStack(alignment: .leading, spacing: 1) {
                 Text(value)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.white)
+                    .font(Theme.mono(14, weight: .bold))
+                    .foregroundStyle(Theme.text)
                 Text(label)
                     .font(.system(size: 10.5))
-                    .foregroundStyle(Theme.text3)
+                    .foregroundStyle(Theme.text2)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.white.opacity(0.07))
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Theme.surface)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.09), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.stroke, lineWidth: 1)
         )
+    }
+}
+
+// MARK: - 表单标签
+
+/// 输入框上方的常驻标签：打字后仍能知道这一栏是什么。
+struct FieldLabel: View {
+    let title: String
+    var hint: String? = nil
+
+    init(_ title: String, hint: String? = nil) {
+        self.title = title
+        self.hint = hint
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.text2)
+            Spacer(minLength: 0)
+            if let hint {
+                Text(hint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.text3)
+            }
+        }
+        .padding(.horizontal, 2)
+    }
+}
+
+// MARK: - 动态表盘（首页 / 锁屏）
+
+/// 保险柜转盘：白色秒针跟着真实时间走，黄铜针倒数自动锁定时间；点一下整圈转动。
+struct VaultDial: View {
+    @Binding var remaining: Int
+    var size: CGFloat = 78
+    var onSpin: (() -> Void)? = nil
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var spinAngle: Double = 0
+    @State private var pulse = false
+
+    private var countAngle: Double {
+        let clamped = Double(min(max(remaining, 0), 60))
+        return (60 - clamped) / 60.0 * 360.0
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: reduceMotion ? 1.0 : 1.0 / 30.0, paused: reduceMotion)) { context in
+            let sweep = reduceMotion
+                ? 0
+                : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60) * 6
+
+            ZStack {
+                Circle()
+                    .stroke(Theme.brass.opacity(0.28), lineWidth: 1)
+                    .frame(width: size * 0.92, height: size * 0.92)
+                Circle()
+                    .fill(Theme.brass.opacity(0.06))
+                    .overlay(Circle().stroke(Theme.brass.opacity(0.45), lineWidth: 1))
+                    .frame(width: size * 0.74, height: size * 0.74)
+
+                ForEach(0..<8, id: \.self) { index in
+                    Capsule()
+                        .fill(Theme.text.opacity(0.5))
+                        .frame(width: 1, height: size * 0.064)
+                        .offset(y: -(size * 0.5 - size * 0.032))
+                        .rotationEffect(.degrees(Double(index) * 45))
+                }
+
+                // 倒计时黄铜针
+                ZStack {
+                    Capsule()
+                        .fill(Theme.brass)
+                        .frame(width: 2.2, height: size * 0.26)
+                        .offset(y: -(size * 0.13))
+                    Circle()
+                        .fill(Theme.brass)
+                        .frame(width: 5, height: 5)
+                        .offset(y: -(size * 0.26))
+                }
+                .rotationEffect(.degrees(countAngle))
+                .animation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.72), value: remaining)
+
+                // 秒针
+                if !reduceMotion {
+                    Capsule()
+                        .fill(Theme.text.opacity(0.82))
+                        .frame(width: 1.2, height: size * 0.36)
+                        .offset(y: -(size * 0.18))
+                        .rotationEffect(.degrees(sweep))
+                        .shadow(color: Theme.text.opacity(0.35), radius: 2)
+                }
+
+                Circle()
+                    .fill(Theme.brass)
+                    .frame(width: size * 0.115, height: size * 0.115)
+                Circle()
+                    .fill(Theme.inkOnBrass)
+                    .frame(width: size * 0.045, height: size * 0.045)
+            }
+            .frame(width: size, height: size)
+            .rotationEffect(.degrees(spinAngle))
+            .overlay(
+                Circle()
+                    .stroke(Theme.brass.opacity(pulse ? 0.55 : 0), lineWidth: 1)
+                    .frame(width: size + 12, height: size + 12)
+                    .shadow(color: Theme.brass.opacity(pulse ? 0.35 : 0), radius: 14)
+            )
+        }
+        .frame(width: size, height: size)
+        .contentShape(Circle())
+        .onTapGesture { spin() }
+        .accessibilityElement()
+        .accessibilityLabel("保险柜表盘，自动锁定倒计时")
+        .accessibilityValue(remaining > 0 ? "剩余 \(remaining) 秒" : "已锁定")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { spin() }
+    }
+
+    private func spin() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.85)) {
+            spinAngle += 360
+        }
+        withAnimation(.easeOut(duration: 0.2)) { pulse = true }
+        onSpin?()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
+            withAnimation(.easeOut(duration: 0.35)) { pulse = false }
+        }
     }
 }
 
@@ -331,16 +493,16 @@ struct BrandAvatarView: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [brand.color.opacity(0.26), brand.color.opacity(0.07)],
+                        colors: [brand.color.opacity(0.24), brand.color.opacity(0.06)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
             Image(systemName: brand.symbol)
-                .font(.system(size: size * 0.46, weight: .semibold))
+                .font(.system(size: size * 0.44, weight: .semibold))
                 .foregroundStyle(brand.color)
 
             // 手动上传的图标
@@ -363,10 +525,10 @@ struct BrandAvatarView: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                .strokeBorder(brand.color.opacity(0.22), lineWidth: 1)
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                .strokeBorder(brand.color.opacity(0.26), lineWidth: 1)
         )
     }
 }
@@ -381,10 +543,10 @@ struct ToastView: View {
         HStack(spacing: 10) {
             Image(systemName: message.symbol)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Theme.violet2)
+                .foregroundStyle(Theme.brassBright)
             Text(message.text)
                 .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button(action: onDismiss) {
@@ -399,7 +561,7 @@ struct ToastView: View {
         .padding(.vertical, 12)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(hex: "#161A2C")!.opacity(0.94))
+                .fill(Color(hex: "#1B2B2E")!.opacity(0.96))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)

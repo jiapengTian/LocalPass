@@ -5,11 +5,13 @@ import Foundation
 enum BackupError: LocalizedError {
     case notABackup
     case wrongPasswordOrDamaged
+    case verificationFailed
 
     var errorDescription: String? {
         switch self {
         case .notABackup: return "这不是一个有效的私钥库备份文件。"
         case .wrongPasswordOrDamaged: return "备份密码不正确，或文件已损坏。"
+        case .verificationFailed: return "导出的备份校验没通过，请重新导出。"
         }
     }
 
@@ -34,9 +36,39 @@ struct BackupEnvelope: Codable {
     var tag: Data
 }
 
+/// 导出后的回读校验结果
+struct BackupVerification: Equatable {
+    var itemCount: Int
+    var mediaCount: Int
+    var categoryCount: Int
+    var fileBytes: Int
+}
+
 enum BackupService {
 
     static let fileExtension = "lpbk"
+
+    /// 导出后自检：把写到磁盘的文件读回来，用同一个备份密码走一遍完整恢复流程，
+    /// 再和导出时的快照逐字节比对，确认文件可解密、内容没有缺漏。
+    static func verify(fileData: Data, password: String, matching expected: VaultContent) throws -> BackupVerification {
+        let restored: VaultContent
+        do {
+            restored = try restore(data: fileData, password: password)
+        } catch {
+            throw BackupError.verificationFailed
+        }
+        let expectedPlain = try VaultCodec.encode(expected)
+        let restoredPlain = try VaultCodec.encode(restored)
+        guard expectedPlain == restoredPlain else {
+            throw BackupError.verificationFailed
+        }
+        return BackupVerification(
+            itemCount: restored.items.count,
+            mediaCount: restored.media.count,
+            categoryCount: restored.categories.count,
+            fileBytes: fileData.count
+        )
+    }
 
     static func makeBackupFileData(content: VaultContent, password: String) throws -> Data {
         try VaultPolicy.validatePassword(password)
