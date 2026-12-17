@@ -30,6 +30,7 @@ final class AppSettings: ObservableObject {
         static let clearClipboard = "settings.clearClipboardEnabled"
         static let clipboardSeconds = "settings.clipboardSeconds"
         static let biometricEnabled = "settings.biometricEnabled"
+        static let loadFavicons = "settings.loadFavicons"
     }
 
     @Published var autoLockDelay: Int {
@@ -49,6 +50,11 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(biometricEnabled, forKey: Keys.biometricEnabled) }
     }
 
+    /// 是否允许向记录里的网址域名请求 favicon.ico（唯一的对外网络行为，可在「设置 → 安全」关闭）。
+    @Published var loadFavicons: Bool {
+        didSet { UserDefaults.standard.set(loadFavicons, forKey: Keys.loadFavicons) }
+    }
+
     init() {
         let defaults = UserDefaults.standard
         let storedDelay = defaults.object(forKey: Keys.autoLockDelay) as? Int
@@ -63,6 +69,12 @@ final class AppSettings: ObservableObject {
         let storedSeconds = defaults.object(forKey: Keys.clipboardSeconds) as? Int
         clipboardClearSeconds = storedSeconds ?? 30
         biometricEnabled = defaults.bool(forKey: Keys.biometricEnabled)
+
+        if defaults.object(forKey: Keys.loadFavicons) == nil {
+            loadFavicons = true
+        } else {
+            loadFavicons = defaults.bool(forKey: Keys.loadFavicons)
+        }
     }
 
     var autoLockDelayValue: AutoLockDelay {
@@ -77,7 +89,10 @@ final class AppSettings: ObservableObject {
 
     static func resetAll() {
         let defaults = UserDefaults.standard
-        [Keys.autoLockDelay, Keys.clearClipboard, Keys.clipboardSeconds, Keys.biometricEnabled]
+        [Keys.autoLockDelay, Keys.clearClipboard, Keys.clipboardSeconds, Keys.biometricEnabled, Keys.loadFavicons]
+            .forEach { defaults.removeObject(forKey: $0) }
+        // 锁屏失败冷却（LockScreenModel 持久化）也一并清掉
+        ["lock.failedAttempts", "lock.lockoutUntil"]
             .forEach { defaults.removeObject(forKey: $0) }
     }
 }

@@ -116,7 +116,7 @@ struct CategoryEditorView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
-                        .foregroundStyle(Theme.text2)
+                        .foregroundStyle(Theme.violet2)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving {

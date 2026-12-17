@@ -4,6 +4,7 @@ import SwiftUI
 
 struct VaultItemDetailView: View {
     @ObservedObject var session: VaultSession
+    @EnvironmentObject private var settings: AppSettings
     var itemID: UUID
 
     @Environment(\.dismiss) private var dismiss
@@ -194,7 +195,7 @@ struct VaultItemDetailView: View {
                     .frame(width: 150, height: 150)
                     .blur(radius: 42)
 
-                BrandAvatarView(item: item, size: 76, brand: brand)
+                BrandAvatarView(item: item, size: 76, brand: brand, allowRemoteIcon: settings.loadFavicons)
             }
             .frame(height: 150)
 

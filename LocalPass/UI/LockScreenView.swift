@@ -20,6 +20,11 @@ final class LockScreenModel: ObservableObject {
     @Published var shakeTrigger = 0
     @Published var showPassword = false
 
+    private enum Keys {
+        static let failedAttempts = "lock.failedAttempts"
+        static let lockoutUntil = "lock.lockoutUntil"
+    }
+
     private var failedAttempts = 0
     private var lockoutUntil: Date?
     private var didAutoPrompt = false
@@ -29,6 +34,23 @@ final class LockScreenModel: ObservableObject {
     init(session: VaultSession) {
         self.session = session
         mode = session.header?.hasGesture == true ? .gesture : .password
+
+        // 失败次数与冷却截止时间落盘：杀掉 App 重开也不能绕过等待
+        let defaults = UserDefaults.standard
+        let storedFailed = defaults.integer(forKey: Keys.failedAttempts)
+        failedAttempts = storedFailed
+        if let until = defaults.object(forKey: Keys.lockoutUntil) as? Date, until > Date() {
+            lockoutUntil = until
+            let remaining = Int(until.timeIntervalSinceNow.rounded(.up))
+            lockoutRemaining = max(1, remaining)
+            errorText = "尝试次数过多，请等待 \(lockoutRemaining) 秒后再试"
+            startCountdown()
+        } else if defaults.object(forKey: Keys.lockoutUntil) != nil {
+            // 冷却已结束：清掉冷却时间但保留累计失败次数（下次再错会更快进入冷却）
+            lockoutUntil = nil
+            defaults.removeObject(forKey: Keys.lockoutUntil)
+            lockoutRemaining = 0
+        }
     }
 
     var isLockedOut: Bool { lockoutRemaining > 0 }
@@ -60,12 +82,13 @@ final class LockScreenModel: ObservableObject {
         isAuthenticating = false
         if success {
             password = ""
-            failedAttempts = 0
+            resetAttempts()
         } else {
             failedAttempts += 1
             errorText = "主密码不正确（已输入 \(candidate.count) 个字符）"
             shakeTrigger += 1
             applyLockoutIfNeeded()
+            persistAttempts()
         }
     }
 
@@ -78,12 +101,13 @@ final class LockScreenModel: ObservableObject {
         isAuthenticating = false
         pattern = []
         if success {
-            failedAttempts = 0
+            resetAttempts()
         } else {
             failedAttempts += 1
             errorText = "手势不正确，请重试"
             shakeTrigger += 1
             applyLockoutIfNeeded()
+            persistAttempts()
         }
     }
 
@@ -94,7 +118,7 @@ final class LockScreenModel: ObservableObject {
         let success = await session.unlockWithBiometric()
         isAuthenticating = false
         if success {
-            failedAttempts = 0
+            resetAttempts()
         } else if session.canOfferBiometric {
             errorText = nil
         }
@@ -121,7 +145,24 @@ final class LockScreenModel: ObservableObject {
         lockoutUntil = Date().addingTimeInterval(TimeInterval(seconds))
         lockoutRemaining = seconds
         errorText = "尝试次数过多，请等待 \(seconds) 秒后再试"
+        persistAttempts()
         startCountdown()
+    }
+
+    private func persistAttempts() {
+        let defaults = UserDefaults.standard
+        defaults.set(failedAttempts, forKey: Keys.failedAttempts)
+        if let until = lockoutUntil {
+            defaults.set(until, forKey: Keys.lockoutUntil)
+        }
+    }
+
+    private func resetAttempts() {
+        failedAttempts = 0
+        lockoutUntil = nil
+        let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: Keys.failedAttempts)
+        defaults.removeObject(forKey: Keys.lockoutUntil)
     }
 
     private func startCountdown() {
@@ -132,8 +173,9 @@ final class LockScreenModel: ObservableObject {
                 let remaining = Int(until.timeIntervalSinceNow.rounded(.up))
                 self.lockoutRemaining = max(0, remaining)
                 if self.lockoutRemaining == 0 {
+                    // 冷却结束：保留累计失败次数，只清冷却截止时间
                     self.lockoutUntil = nil
-                    self.failedAttempts = 0
+                    UserDefaults.standard.removeObject(forKey: Keys.lockoutUntil)
                     self.errorText = nil
                 }
             }

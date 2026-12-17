@@ -7,6 +7,7 @@ import UIKit
 
 struct HomeView: View {
     @ObservedObject var session: VaultSession
+    @EnvironmentObject private var settings: AppSettings
 
     @State private var searchText = ""
     @State private var filterCategory: String?
@@ -362,7 +363,7 @@ struct HomeView: View {
         let brand = BrandLibrary.info(for: item, category: category)
 
         return HStack(spacing: 13) {
-            BrandAvatarView(item: item, size: 42, brand: brand)
+            BrandAvatarView(item: item, size: 42, brand: brand, allowRemoteIcon: settings.loadFavicons)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -586,15 +587,24 @@ struct HomeView: View {
     private func importPicked(_ items: [PhotosPickerItem]) async {
         importing = true
         var success = 0
+        var tooLarge = 0
         for item in items {
             if let prepared = await MediaImporter.prepare(from: item) {
+                if prepared.byteSize > VaultPolicy.maximumMediaBytes {
+                    tooLarge += 1
+                    continue
+                }
                 if await session.importMedia(prepared) { success += 1 }
             }
         }
         importing = false
         pickerItems = []
+        let limitMB = VaultPolicy.maximumMediaBytes / (1024 * 1024)
         if success > 0 {
-            session.showToast("已加密保存 \(success) 个文件", symbol: "checkmark.shield")
+            let skipped = tooLarge > 0 ? "，\(tooLarge) 个超过 \(limitMB) MB 已跳过" : ""
+            session.showToast("已加密保存 \(success) 个文件\(skipped)", symbol: "checkmark.shield")
+        } else if tooLarge > 0 {
+            session.showToast("单个文件不能超过 \(limitMB) MB，已跳过 \(tooLarge) 个", symbol: "exclamationmark.triangle")
         } else {
             session.showToast("没有可导入的内容", symbol: "exclamationmark.triangle")
         }
@@ -730,9 +740,10 @@ struct MediaViewerView: View {
                                          : 16.0 / 9.0,
                                          contentMode: .fit)
                     } else {
-                        Text("无法解密这个文件")
+                        Text("无法读取原文件（可能仅从备份恢复了缩略图）")
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.text2)
+                            .multilineTextAlignment(.center)
                     }
                 }
                 .padding(.horizontal, 10)
@@ -779,9 +790,12 @@ struct MediaViewerView: View {
         if media.kind == .image {
             image = UIImage(data: data)
         } else {
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent(media.id.uuidString + ".mov")
-            try? data.write(to: url, options: .atomic)
+            // 明文临时文件集中放在 tmp/LocalPassMedia，上锁/重启会自动清理
+            let dir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("LocalPassMedia", isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let url = dir.appendingPathComponent(media.id.uuidString + ".mov")
+            try? data.write(to: url, options: [.atomic, .completeFileProtection])
             tempURL = url
             player = AVPlayer(url: url)
             player?.play()

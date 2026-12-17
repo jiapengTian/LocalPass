@@ -271,9 +271,9 @@ struct SetupWizardView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 securityLine("AES-256-GCM 加密整个密码库")
-                securityLine("PBKDF2-HMAC-SHA256（12 万轮）派生密钥")
+                securityLine("PBKDF2-HMAC-SHA256（60 万轮）派生密钥")
                 securityLine("文件受 iOS 数据保护，仅本机可读")
-                securityLine("不联网、不备份到 iCloud、不上传")
+                securityLine("已排除出系统备份；除可关闭的网站图标请求外不联网、不上传")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)

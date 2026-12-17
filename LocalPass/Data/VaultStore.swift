@@ -122,6 +122,19 @@ actor VaultStore {
         if !fileManager.fileExists(atPath: directoryURL.path) {
             try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
         }
+        excludeDirectoryFromBackup()
+    }
+
+    /// 把整个 LocalPass 目录（库文件、Media、Exports）排除出 iCloud / 电脑系统备份。
+    private func excludeDirectoryFromBackup() {
+        var url = directoryURL
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+        for sub in [mediaDirectoryURL, exportsDirectoryURL] where fileManager.fileExists(atPath: sub.path) {
+            var subURL = sub
+            try? subURL.setResourceValues(values)
+        }
     }
 
     private func ensureMediaDirectory() throws {
@@ -428,6 +441,9 @@ actor VaultStore {
 
     func storeMediaFile(_ data: Data) throws -> String {
         guard let key = vaultKey else { throw VaultStoreError.vaultLocked }
+        guard data.count <= VaultPolicy.maximumMediaBytes else {
+            throw VaultStoreError.mediaTooLarge(VaultPolicy.maximumMediaBytes / (1024 * 1024))
+        }
         try ensureMediaDirectory()
         let name = UUID().uuidString + ".bin"
         let box = try AESGCM.encrypt(data, key: key)
@@ -453,6 +469,17 @@ actor VaultStore {
         try? fileManager.removeItem(at: url)
     }
 
+    /// 清空 Media 目录（用备份重建、换了新库密钥后，旧密钥加密的文件已经解不开，留着只会占空间）。
+    func clearMediaDirectory() {
+        guard let items = try? fileManager.contentsOfDirectory(
+            at: mediaDirectoryURL,
+            includingPropertiesForKeys: nil
+        ) else { return }
+        for url in items {
+            try? fileManager.removeItem(at: url)
+        }
+    }
+
     // MARK: 数据管理
 
     func deleteEverything() {
@@ -464,7 +491,9 @@ actor VaultStore {
 }
 
 enum KDFProfile {
-    static let password = 120_000
+    /// 新写入的主密码包装 / 备份文件使用 60 万轮（OWASP 现行建议值）；
+    /// 旧文件头与旧备份里自带 iterations 字段，仍按各自记录的轮数解开，改主密码时会自动升级。
+    static let password = 600_000
     static let gesture = 40_000
-    static let backup = 120_000
+    static let backup = 600_000
 }

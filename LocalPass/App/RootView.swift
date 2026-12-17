@@ -58,7 +58,9 @@ struct RootView: View {
     }
 
     private var isPrivacyCovered: Bool {
-        scenePhase == .background
+        // 只要不是前台（含 .inactive：控制中心、通知下拉、来电、App 切换器过渡）就遮罩，
+        // 避免系统拍摄多任务快照时把列表内容拍进去。
+        scenePhase != .active
     }
 
     private func handleScenePhase(_ newPhase: ScenePhase) {
@@ -113,6 +115,7 @@ struct PrivacyCoverView: View {
         .ignoresSafeArea()
         .opacity(isVisible ? 1 : 0)
         .allowsHitTesting(isVisible)
-        .animation(.linear(duration: 0.12), value: isVisible)
+        // 出现必须是瞬时的（慢一拍就会被系统拍进多任务快照），只在解除遮罩时做淡出
+        .animation(isVisible ? nil : .linear(duration: 0.12), value: isVisible)
     }
 }

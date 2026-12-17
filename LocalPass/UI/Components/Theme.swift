@@ -34,16 +34,18 @@ enum Theme {
     static let ink2 = Color(hex: "#101426")!
 
     // 玻璃
-    static let surface = Color.white.opacity(0.055)
-    static let surface2 = Color.white.opacity(0.085)
-    static let surface3 = Color.white.opacity(0.12)
-    static let stroke = Color.white.opacity(0.09)
-    static let strokeStrong = Color.white.opacity(0.16)
+    static let surface = Color.white.opacity(0.09)
+    static let surface2 = Color.white.opacity(0.13)
+    static let surface3 = Color.white.opacity(0.17)
+    static let stroke = Color.white.opacity(0.16)
+    static let strokeStrong = Color.white.opacity(0.26)
 
     // 文字
     static let text = Color(hex: "#F3F5FF")!
-    static let text2 = Color(hex: "#BABFC8")!.opacity(0.68)
-    static let text3 = Color(hex: "#BABFC8")!.opacity(0.42)
+    static let text2 = Color(hex: "#BABFC8")!.opacity(0.72)
+    static let text3 = Color(hex: "#BABFC8")!.opacity(0.58)
+    /// 输入框占位文字专用（比 text3 再亮一点，保证在 9% 白底上也清楚）
+    static let placeholder = Color(hex: "#D6DAF0")!.opacity(0.62)
 
     // 品牌
     static let violet = Color(hex: "#7C6CFF")!
@@ -65,7 +67,7 @@ enum Theme {
 
     static var cardGradient: LinearGradient {
         LinearGradient(
-            colors: [Color.white.opacity(0.085), Color.white.opacity(0.028)],
+            colors: [Color.white.opacity(0.12), Color.white.opacity(0.05)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -324,6 +326,8 @@ struct BrandAvatarView: View {
     var item: VaultItem
     var size: CGFloat
     var brand: BrandInfo
+    /// 关闭后不再向网址域名请求 favicon.ico，只显示内置品牌图标。
+    var allowRemoteIcon: Bool = true
 
     var body: some View {
         ZStack {
@@ -345,7 +349,7 @@ struct BrandAvatarView: View {
                     .resizable()
                     .scaledToFit()
                     .padding(size * 0.16)
-            } else if let url = brand.faviconURL {
+            } else if allowRemoteIcon, let url = brand.faviconURL {
                 AsyncImage(url: url) { phase in
                     if case .success(let image) = phase {
                         image

@@ -39,7 +39,7 @@ enum CryptoUtils {
     }
 
     /// PBKDF2-HMAC-SHA256（纯 Swift 实现，不依赖 CommonCrypto）。
-    /// - 时间复杂度 O(轮数)；iPhone 上 21 万轮约 0.2–0.5 秒。
+    /// - 单次 HMAC-SHA256 约 1 微秒量级：60 万轮在 A 系列芯片上约 1–2 秒，解锁时界面会显示转圈。
     static func pbkdf2SHA256(password: String, salt: Data, iterations: Int, keyLength: Int = 32) throws -> Data {
         guard iterations > 0, keyLength > 0 else { throw CryptoError.pbkdf2Failed }
         guard let passwordData = password.data(using: .utf8) else { throw CryptoError.pbkdf2Failed }

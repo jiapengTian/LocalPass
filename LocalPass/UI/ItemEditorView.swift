@@ -23,6 +23,7 @@ struct ItemEditorView: View {
     @ObservedObject var session: VaultSession
     let mode: Mode
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var settings: AppSettings
 
     @State private var title = ""
     @State private var username = ""
@@ -73,15 +74,16 @@ struct ItemEditorView: View {
                                         brand: BrandLibrary.info(
                                             for: previewItem,
                                             category: session.category(categoryID)
-                                        )
+                                        ),
+                                        allowRemoteIcon: settings.loadFavicons
                                     )
                                     PhotosPicker(selection: $iconItem, matching: .images) {
-                                        Text("上传")
-                                            .font(.system(size: 10.5, weight: .semibold))
+                                        Text("上传图标")
+                                            .font(.system(size: 11.5, weight: .semibold))
                                             .foregroundStyle(Theme.violet2)
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 3)
-                                            .background(Capsule().fill(Theme.violet.opacity(0.14)))
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 4)
+                                            .background(Capsule().fill(Theme.violet.opacity(0.24)))
                                     }
                                     if customIcon != nil {
                                         Button("清除") { customIcon = nil }
@@ -91,7 +93,7 @@ struct ItemEditorView: View {
                                 }
 
                                 VStack(alignment: .leading, spacing: 6) {
-                                    TextField("名称，例如：淘宝", text: $title)
+                                    TextField("", text: $title, prompt: Text("名称，例如：淘宝").foregroundColor(Theme.placeholder))
                                         .font(.system(size: 15))
                                         .foregroundStyle(Theme.text)
                                         .autocorrectionDisabled()
@@ -106,19 +108,27 @@ struct ItemEditorView: View {
                         sectionTitle("账号与密码")
                         GlassCard(cornerRadius: 16, padding: 14) {
                             VStack(spacing: 10) {
-                                TextField("账号 / 用户名 / 邮箱", text: $username)
+                                TextField("", text: $username, prompt: Text("账号 / 用户名 / 邮箱").foregroundColor(Theme.placeholder))
                                     .modifier(EditorFieldStyle())
                                     .textContentType(.username)
 
                                 HStack(spacing: 8) {
                                     Group {
                                         if showPassword {
-                                            TextField("密码", text: $password)
+                                            TextField("", text: $password, prompt: Text("密码").foregroundColor(Theme.placeholder))
                                         } else {
-                                            SecureField("密码", text: $password)
+                                            SecureField("", text: $password, prompt: Text("密码").foregroundColor(Theme.placeholder))
                                         }
                                     }
                                     .modifier(EditorFieldStyle())
+
+                                    Button {
+                                        generatePassword()
+                                    } label: {
+                                        Image(systemName: "wand.and.stars")
+                                    }
+                                    .buttonStyle(IconButtonStyle(size: 44))
+                                    .accessibilityLabel("生成随机密码")
 
                                     Button {
                                         showPassword.toggle()
@@ -132,7 +142,7 @@ struct ItemEditorView: View {
                                     StrengthBar(password: password)
                                 }
 
-                                TextField("网址（可选，用来自动识别图标）", text: $url)
+                                TextField("", text: $url, prompt: Text("网址（可选，用来自动识别图标）").foregroundColor(Theme.placeholder))
                                     .modifier(EditorFieldStyle())
                                     .keyboardType(.URL)
                             }
@@ -189,7 +199,7 @@ struct ItemEditorView: View {
                                 }
 
                                 HStack(spacing: 8) {
-                                    TextField("输入新标签", text: $newTag)
+                                    TextField("", text: $newTag, prompt: Text("输入新标签").foregroundColor(Theme.placeholder))
                                         .modifier(EditorFieldStyle())
                                     Button("添加") { addTag() }
                                         .font(.system(size: 13, weight: .semibold))
@@ -239,7 +249,8 @@ struct ItemEditorView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
-                        .foregroundStyle(Theme.text2)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Theme.violet2)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving {
@@ -282,9 +293,17 @@ struct ItemEditorView: View {
 
     private var iconHint: String {
         if customIcon != nil { return "使用自定义图标（随库加密保存）" }
+        if !settings.loadFavicons { return "已关闭联网读取图标，显示内置图标" }
         let domain = BrandLibrary.domain(of: url)
         if !domain.isEmpty { return "按网址读取图标：\(domain)" }
         return "填写网址后自动识别图标，或手动上传"
+    }
+
+    private func generatePassword() {
+        let generated = PasswordGenerator.generate(length: 20)
+        password = generated
+        showPassword = true
+        session.showToast("已生成 20 位随机密码", symbol: "wand.and.stars")
     }
 
     private var headerRow: some View {
@@ -414,6 +433,48 @@ struct StrengthBar: View {
                 .frame(width: 34, alignment: .trailing)
         }
         .animation(.easeOut(duration: 0.2), value: strength)
+    }
+}
+
+// MARK: - 随机密码生成器
+
+enum PasswordGenerator {
+    /// 去掉了容易看混的 0/O、1/l/I
+    static let lowercase = Array("abcdefghijkmnopqrstuvwxyz")
+    static let uppercase = Array("ABCDEFGHJKLMNPQRSTUVWXYZ")
+    static let digits = Array("23456789")
+    static let symbols = Array("!@#$%^&*-_=+?")
+
+    static func generate(
+        length: Int = 20,
+        useUppercase: Bool = true,
+        useDigits: Bool = true,
+        useSymbols: Bool = true
+    ) -> String {
+        var pools: [[Character]] = [lowercase]
+        if useUppercase { pools.append(uppercase) }
+        if useDigits { pools.append(digits) }
+        if useSymbols { pools.append(symbols) }
+
+        let all = pools.flatMap { $0 }
+        let target = max(length, pools.count)
+        guard !all.isEmpty else { return "" }
+
+        var generator = SystemRandomNumberGenerator()
+        // 每个字符集先各取一个，保证满足复杂度要求
+        var chars: [Character] = []
+        for pool in pools {
+            if let pick = pool.randomElement(using: &generator) {
+                chars.append(pick)
+            }
+        }
+        while chars.count < target {
+            if let pick = all.randomElement(using: &generator) {
+                chars.append(pick)
+            }
+        }
+        chars.shuffle(using: &generator)
+        return String(chars)
     }
 }
 

@@ -110,6 +110,38 @@ struct SettingsView: View {
                                         .tint(Theme.mint)
                                 }
                                 .padding(14)
+
+                                Divider().overlay(Theme.stroke).padding(.leading, 50)
+
+                                HStack(spacing: 12) {
+                                    iconTile("photo.circle", tint: Theme.violet2)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("联网读取网站图标")
+                                            .font(.system(size: 14))
+                                            .foregroundStyle(Theme.text)
+                                        Text(settings.loadFavicons
+                                             ? "会向记录里的网址请求 favicon.ico"
+                                             : "已关闭，只显示内置图标")
+                                            .font(.system(size: 11.5))
+                                            .foregroundStyle(Theme.text3)
+                                    }
+                                    Spacer(minLength: 0)
+                                    Toggle("", isOn: $settings.loadFavicons)
+                                        .labelsHidden()
+                                        .tint(Theme.mint)
+                                }
+                                .padding(14)
+
+                                Divider().overlay(Theme.stroke).padding(.leading, 50)
+
+                                row(
+                                    symbol: "lock.shield",
+                                    tint: Theme.mint,
+                                    title: "安全设计",
+                                    subtitle: "加密方式与隐私说明"
+                                ) {
+                                    sheet = .info
+                                }
                             }
                         }
 
@@ -175,7 +207,7 @@ struct SettingsView: View {
                         }
                         .padding(.top, 20)
 
-                        Text("数据只保存在本机，没有云端同步，也不会上传到任何服务器。")
+                        Text("数据只保存在本机，没有云端同步，也不会上传到任何服务器；开启「联网读取网站图标」时只会向记录里的网址请求图标。")
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.text3)
                             .multilineTextAlignment(.center)
@@ -387,7 +419,7 @@ struct ChangePasswordView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
-                        .foregroundStyle(Theme.text2)
+                        .foregroundStyle(Theme.violet2)
                 }
             }
         }
@@ -436,7 +468,7 @@ struct GestureSetupView: View {
 
                     Text(tip)
                         .font(.system(size: 12.5))
-                        .foregroundStyle(Theme.text2)
+                        .foregroundStyle(Theme.violet2)
 
                     PatternLockView(
                         pattern: $pattern,
@@ -466,7 +498,7 @@ struct GestureSetupView: View {
 
                     Button("取消") { dismiss() }
                         .font(.system(size: 13))
-                        .foregroundStyle(Theme.text2)
+                        .foregroundStyle(Theme.violet2)
                         .padding(.bottom, 12)
                 }
                 .padding(.horizontal, 20)
@@ -476,7 +508,7 @@ struct GestureSetupView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") { dismiss() }
-                        .foregroundStyle(Theme.text2)
+                        .foregroundStyle(Theme.violet2)
                 }
             }
         }
@@ -525,10 +557,10 @@ struct SecurityInfoView: View {
 
     private let points: [(String, String, String)] = [
         ("lock.shield", "AES-256-GCM 全库加密", "账号、密码、备注序列化后整体加密，改一个字节就会校验失败。"),
-        ("key", "PBKDF2 密钥派生", "主密码经 PBKDF2-HMAC-SHA256（12 万轮）派生，手势有独立盐值。"),
-        ("iphone", "只在本机存储", "文件位于沙盒 Application Support，受 iOS 数据保护；不联网、不上传。"),
+        ("key", "PBKDF2 密钥派生", "主密码经 PBKDF2-HMAC-SHA256（60 万轮）派生，手势有独立盐值。"),
+        ("iphone", "只在本机存储", "文件位于沙盒 Application Support，受 iOS 数据保护，并已排除出系统备份（iCloud / 电脑备份都不包含）。除下方可关闭的网站图标请求外，不联网、不上传。"),
         ("faceid", "系统验证解锁", "库密钥存在本机钥匙串，读取时必须通过 Face ID / Touch ID / 设备密码。"),
-        ("eye.slash", "防偷窥", "切后台时界面会被遮罩；密码默认圆点显示；剪贴板定时清空。"),
+        ("eye.slash", "防偷窥", "离开前台（含切换器过渡）界面立即遮罩；密码默认圆点显示；剪贴板定时清空。"),
         ("trash.slash", "无法找回", "没有服务器、没有账号体系。忘记主密码只能清空或用加密备份重建。")
     ]
 
@@ -551,7 +583,7 @@ struct SecurityInfoView: View {
                                     }
                                     Text(point.2)
                                         .font(.system(size: 12))
-                                        .foregroundStyle(Theme.text2)
+                                        .foregroundStyle(Theme.violet2)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -584,7 +616,7 @@ struct HealthView: View {
                     GlassCard(cornerRadius: 16) {
                         Text(text)
                             .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(Theme.text2)
+                            .foregroundStyle(Theme.violet2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textSelection(.enabled)
                     }

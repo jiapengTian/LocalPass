@@ -51,10 +51,12 @@ enum MediaImporter {
     // MARK: 视频
 
     private static func prepareVideo(data: Data) async -> PreparedMedia? {
-        let temp = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString + ".mov")
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LocalPassMedia", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let temp = dir.appendingPathComponent(UUID().uuidString + ".mov")
         do {
-            try data.write(to: temp, options: .atomic)
+            try data.write(to: temp, options: [.atomic, .completeFileProtection])
         } catch {
             return nil
         }

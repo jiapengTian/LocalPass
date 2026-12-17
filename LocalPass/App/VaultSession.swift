@@ -92,6 +92,7 @@ final class VaultSession: ObservableObject {
 
     func bootstrap() async {
         refreshBiometricStatus()
+        cleanTemporaryMedia()
         let exists = await store.hasVault()
         if exists {
             header = await store.readHeader()
@@ -234,6 +235,7 @@ final class VaultSession: ObservableObject {
             return
         }
         thumbnailCache.removeAllObjects()
+        cleanTemporaryMedia()
         content = VaultContent()
         gestureSalt = nil
         phase = .locked
@@ -344,6 +346,15 @@ final class VaultSession: ObservableObject {
 
     func importMedia(_ prepared: PreparedMedia) async -> Bool {
         guard !busy else { return false }
+        if prepared.byteSize > VaultPolicy.maximumMediaBytes {
+            showToast(
+                VaultStoreError.describe(
+                    VaultStoreError.mediaTooLarge(VaultPolicy.maximumMediaBytes / (1024 * 1024))
+                ),
+                symbol: "exclamationmark.triangle"
+            )
+            return false
+        }
         busy = true
         defer { busy = false }
 
@@ -489,6 +500,12 @@ final class VaultSession: ObservableObject {
             let data = try BackupService.makeBackupFileData(content: snapshot, password: password)
             let exportsURL = await store.exportsDirectoryURL
             try FileManager.default.createDirectory(at: exportsURL, withIntermediateDirectories: true)
+            // 只保留最近一份导出，避免旧备份在沙盒里越积越多
+            if let old = try? FileManager.default.contentsOfDirectory(at: exportsURL, includingPropertiesForKeys: nil) {
+                for file in old {
+                    try? FileManager.default.removeItem(at: file)
+                }
+            }
             let url = exportsURL.appendingPathComponent(BackupService.suggestedFileName())
             try data.write(to: url, options: [.atomic, .completeFileProtection])
             showToast("加密备份已生成", symbol: "square.and.arrow.up")
@@ -532,8 +549,14 @@ final class VaultSession: ObservableObject {
                 initialContent: restored
             )
             adopt(result)
+            // 重建会用新的库密钥：旧 Media 文件解不开，清掉避免残留占空间
+            await store.clearMediaDirectory()
             settings.biometricEnabled = false
-            showToast("已用备份重建密码库", symbol: "checkmark.shield")
+            let hadMedia = !restored.media.isEmpty
+            showToast(
+                hadMedia ? "已用备份重建密码库；图片和视频只恢复了缩略图" : "已用备份重建密码库",
+                symbol: "checkmark.shield"
+            )
             return true
         } catch {
             showToast(VaultStoreError.describe(error), symbol: "exclamationmark.triangle")
@@ -551,6 +574,15 @@ final class VaultSession: ObservableObject {
         setupToken = UUID()
         phase = .needSetup
         NotificationCenter.default.post(name: VaultNotifications.didLock, object: nil)
+    }
+
+    // MARK: 临时文件清理
+
+    /// 解密播放视频时会把明文临时写到 tmp/LocalPassMedia，启动、上锁时清掉，避免异常退出残留。
+    private func cleanTemporaryMedia() {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LocalPassMedia", isDirectory: true)
+        try? FileManager.default.removeItem(at: dir)
     }
 
     // MARK: 自检

@@ -128,7 +128,7 @@ struct ForgotPasswordView: View {
                         ScrollView {
                             Text(session.diagnosticsText())
                                 .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(Theme.text2)
+                                .foregroundStyle(Theme.violet2)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(16)
                         }
@@ -158,7 +158,7 @@ struct ForgotPasswordView: View {
                     .foregroundStyle(Theme.amberText)
                 Text("主密码只在本机参与解密，服务器上没有任何数据，也没有客服能还原。下面只有这几条路。")
                     .font(.system(size: 12))
-                    .foregroundStyle(Theme.text2)
+                    .foregroundStyle(Theme.violet2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
