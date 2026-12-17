@@ -72,6 +72,48 @@ enum BrandLibrary {
         "segmentfault.com": ("chevron.left.forwardslash.chevron.right", "#009A61")
     ]
 
+    /// 标题关键词 → 域名：只填名称时自动补全网址，图标随之识别（全部为本地规则，不联网）
+    private static let titleDomains: [(String, String)] = [
+        ("淘宝", "taobao.com"), ("天猫", "tmall.com"), ("京东", "jd.com"), ("拼多多", "pinduoduo.com"),
+        ("1688", "1688.com"), ("小红书", "xiaohongshu.com"), ("抖音", "douyin.com"), ("tiktok", "tiktok.com"),
+        ("快手", "kuaishou.com"), ("哔哩哔哩", "bilibili.com"), ("bilibili", "bilibili.com"), ("b站", "bilibili.com"),
+        ("知乎", "zhihu.com"), ("微博", "weibo.com"), ("豆瓣", "douban.com"),
+        ("微信", "weixin.qq.com"), ("wechat", "weixin.qq.com"),
+        ("qq邮箱", "mail.qq.com"), ("qq音乐", "y.qq.com"), ("qq", "qq.com"),
+        ("网易邮箱", "mail.163.com"), ("163邮箱", "mail.163.com"), ("126邮箱", "mail.126.com"),
+        ("gmail", "mail.google.com"), ("outlook", "outlook.com"), ("proton", "proton.me"),
+        ("支付宝", "alipay.com"), ("阿里云", "aliyun.com"), ("腾讯云", "cloud.tencent.com"),
+        ("华为", "huawei.com"), ("小米", "mi.com"), ("三星", "samsung.com"), ("苹果", "apple.com"), ("icloud", "icloud.com"),
+        ("github", "github.com"), ("gitlab", "gitlab.com"), ("gitee", "gitee.com"), ("码云", "gitee.com"),
+        ("chatgpt", "chatgpt.com"), ("openai", "openai.com"), ("claude", "claude.ai"),
+        ("百度网盘", "pan.baidu.com"), ("百度", "baidu.com"),
+        ("csdn", "csdn.net"), ("掘金", "juejin.cn"), ("v2ex", "v2ex.com"),
+        ("steam", "steampowered.com"), ("netflix", "netflix.com"), ("spotify", "spotify.com"), ("youtube", "youtube.com"),
+        ("谷歌", "google.com"), ("google", "google.com"), ("微软", "microsoft.com"), ("microsoft", "microsoft.com"),
+        ("telegram", "telegram.org"), ("discord", "discord.com"), ("推特", "x.com"), ("twitter", "x.com")
+    ]
+
+    /// 根据名称猜网址：先整词精确匹配，再按包含匹配（如「淘宝网」「京东商城」）。
+    static func domainHint(forTitle title: String) -> String? {
+        let normalized = title.lowercased().replacingOccurrences(of: " ", with: "")
+        guard normalized.count >= 2 else { return nil }
+        for (key, domain) in titleDomains {
+            let k = key.lowercased().replacingOccurrences(of: " ", with: "")
+            if normalized == k { return domain }
+        }
+        for (key, domain) in titleDomains {
+            let k = key.lowercased().replacingOccurrences(of: " ", with: "")
+            if k.count >= 2, normalized.contains(k) { return domain }
+        }
+        return nil
+    }
+
+    /// 根据名称给出完整网址（https）。识别不到返回 nil。
+    static func urlHint(forTitle title: String) -> String? {
+        guard let domain = domainHint(forTitle: title) else { return nil }
+        return "https://\(domain)"
+    }
+
     /// 标题关键词 → 品牌（没填网址时兜底）
     private static let titleHints: [(String, String, String)] = [
         ("淘宝", "bag", "#FF5000"), ("天猫", "bag", "#FF0036"), ("京东", "bag", "#E1251B"),

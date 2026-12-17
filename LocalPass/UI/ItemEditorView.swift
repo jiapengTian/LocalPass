@@ -42,6 +42,8 @@ struct ItemEditorView: View {
     @State private var showDiscardConfirm = false
     /// 打开编辑页时的初始快照，用来判断有没有未保存的修改
     @State private var baseline: String?
+    /// 上一次由名称自动填入的网址（用来判断网址有没有被手动改过）
+    @State private var lastAutoURL: String?
 
     init(session: VaultSession, mode: Mode) {
         self.session = session
@@ -344,6 +346,15 @@ struct ItemEditorView: View {
                 guard let item else { return }
                 Task { await loadIcon(item) }
             }
+            .onChange(of: title) { newTitle in
+                autofillURL(forTitle: newTitle)
+            }
+            .onChange(of: url) { newURL in
+                // 用户手动改了网址：之后不再用名称覆盖它
+                if let lastAutoURL, newURL != lastAutoURL {
+                    self.lastAutoURL = nil
+                }
+            }
             .onReceive(NotificationCenter.default.publisher(for: VaultNotifications.didLock)) { _ in
                 dismiss()
             }
@@ -368,6 +379,29 @@ struct ItemEditorView: View {
         let domain = BrandLibrary.domain(of: url)
         if !domain.isEmpty { return "按网址读取图标：\(domain)" }
         return "填写网址后自动识别图标，或手动上传"
+    }
+
+    /// 只填名称时，按内置品牌表自动补网址；网址一旦手动改过就不再覆盖。
+    private func autofillURL(forTitle newTitle: String) {
+        guard mode.isCreate else { return }
+        let current = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        let urlIsEmpty = current.isEmpty
+        let urlIsAuto = lastAutoURL != nil && current == lastAutoURL
+        guard urlIsEmpty || urlIsAuto else { return }
+
+        guard let hint = BrandLibrary.urlHint(forTitle: newTitle) else {
+            // 名称改成识别不了的词时，把之前自动填的网址收回，不留下错误网址
+            if urlIsAuto {
+                url = ""
+                lastAutoURL = nil
+            }
+            return
+        }
+        guard hint != current else { return }
+        url = hint
+        lastAutoURL = hint
+        let domain = BrandLibrary.domain(of: hint)
+        session.showToast("已按名称识别网址：\(domain)，图标同步更新", symbol: "link")
     }
 
     private func generatePassword() {
