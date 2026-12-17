@@ -7,8 +7,8 @@ on:
         description: "可选的 Bundle ID（留空则使用工程里的 com.localpass.app）"
         required: false
         default: ""
-  push:
-    branches: [ main ]
+  # 改为手动触发：GitHub 上暂时没有可用的 macOS 运行器，
+  # 每次 push 自动跑会留下失败记录。需要时切到 Codemagic 构建。
 
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
   build:
     name: Build LocalPass.ipa
     # macOS 14 自带 Xcode 15.x，能编译 iOS 16/17 目标
-    runs-on: macos-13
+    runs-on: macos-14
     timeout-minutes: 30
 
     steps:
